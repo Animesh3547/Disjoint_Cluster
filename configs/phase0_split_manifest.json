@@ -1,0 +1,147 @@
+{
+  "seed": 42,
+  "frame_grid_formula": "n_frames = floor((n_samples - 400) / 320) + 1",
+  "frame_rate_hz": 50.0,
+  "dataset": {
+    "name": "gilkeyio/librispeech-alignments (dev-clean)",
+    "parquet_path": "data/dev_clean-00000-of-00001.parquet",
+    "metadata_csv": "data/processed/librispeech_dev_clean_metadata.csv",
+    "alignment_npz": "data/alignments/librispeech_dev_clean_50hz.npz",
+    "total_speakers": 40,
+    "total_utterances": 2703,
+    "total_hours": 5.3878
+  },
+  "views": {
+    "pretrained_unseen_40": {
+      "description": "All 40 dev-clean speakers reserved as strictly unseen test speakers.",
+      "uniform_chance_floor": 0.025,
+      "unseen_test": {
+        "speaker_ids": [
+          "1272",
+          "1462",
+          "1673",
+          "174",
+          "1919",
+          "1988",
+          "1993",
+          "2035",
+          "2078",
+          "2086",
+          "2277",
+          "2412",
+          "2428",
+          "251",
+          "2803",
+          "2902",
+          "3000",
+          "3081",
+          "3170",
+          "3536",
+          "3576",
+          "3752",
+          "3853",
+          "422",
+          "5338",
+          "5536",
+          "5694",
+          "5895",
+          "6241",
+          "6295",
+          "6313",
+          "6319",
+          "6345",
+          "652",
+          "777",
+          "7850",
+          "7976",
+          "8297",
+          "84",
+          "8842"
+        ],
+        "n_speakers": 40,
+        "sex_counts": {
+          "M": 20,
+          "F": 20
+        },
+        "n_utterances": 2703,
+        "total_duration_sec": 19396.121,
+        "total_hours": 5.3878
+      }
+    },
+    "local_kmeans_disjoint_16_24": {
+      "description": "Sex-stratified 16 fit / 24 unseen_test speaker-disjoint split (seed=42).",
+      "zero_overlap_verified": true,
+      "speaker_overlap_count": 0,
+      "uniform_chance_floor": 0.041667,
+      "fit": {
+        "speaker_ids": [
+          "1462",
+          "1673",
+          "1988",
+          "2035",
+          "2428",
+          "251",
+          "2902",
+          "3081",
+          "3853",
+          "5536",
+          "6241",
+          "6295",
+          "6319",
+          "652",
+          "7850",
+          "8297"
+        ],
+        "n_speakers": 16,
+        "sex_counts": {
+          "M": 8,
+          "F": 8
+        },
+        "n_utterances": 1119,
+        "total_duration_sec": 7752.301,
+        "total_hours": 2.1534
+      },
+      "unseen_test": {
+        "speaker_ids": [
+          "1272",
+          "174",
+          "1919",
+          "1993",
+          "2078",
+          "2086",
+          "2277",
+          "2412",
+          "2803",
+          "3000",
+          "3170",
+          "3536",
+          "3576",
+          "3752",
+          "422",
+          "5338",
+          "5694",
+          "5895",
+          "6313",
+          "6345",
+          "777",
+          "7976",
+          "84",
+          "8842"
+        ],
+        "n_speakers": 24,
+        "sex_counts": {
+          "M": 12,
+          "F": 12
+        },
+        "n_utterances": 1584,
+        "total_duration_sec": 11643.82,
+        "total_hours": 3.2344
+      }
+    }
+  },
+  "mrt": {
+    "status": "awaiting_raw_files",
+    "expected_dir": "data/raw/mrt/",
+    "wav_count": 0
+  }
+}
