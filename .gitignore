@@ -1,0 +1,27 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Raw, processed, and aligned audio data
+data/raw/
+data/processed/
+data/alignments/
+
+# Large model checkpoints & binaries
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+*.onnx
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
