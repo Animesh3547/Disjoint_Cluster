@@ -1,0 +1,86 @@
+{
+  "model": "facebook/encodec_24khz",
+  "quantizer_layer": "RVQ-1 (index 0)",
+  "bandwidth": 1.5,
+  "frame_rate_hz": 75.0,
+  "frame_center_formula": "t_i = (i + 0.5) / 75.0 seconds (i = 0..ceil(n_samples_24k / 320)-1)",
+  "device": "xpu",
+  "device_name": "Intel(R) Arc(TM) 130T GPU (8GB)",
+  "seed": 42,
+  "unseen_test_split": {
+    "n_speakers": 24,
+    "n_utterances": 1584,
+    "n_frames": 873954,
+    "extraction_sec": 3937.6,
+    "from_cache": false
+  },
+  "total_runtime_sec": 4006.73,
+  "stage1_metrics": {
+    "metadata": {
+      "seed": 42,
+      "num_clusters": 1024,
+      "frame_rate_hz": 75.0,
+      "n_utterances": 1584
+    },
+    "gate1_zero_overlap": {
+      "zero_overlap_verified": true,
+      "overlap_rate": 0.0,
+      "multi_cluster_frames": 0,
+      "invalid_or_null_frames": 0,
+      "total_frames": 873954,
+      "mean_posterior_entropy_bits": null,
+      "mean_top1_top2_margin": null
+    },
+    "gate2_speaker_erasure": {
+      "n_test_speakers": 24,
+      "n_test_utterances": 1584,
+      "n_probe_cv_splits": 5,
+      "uniform_chance_floor": 0.041666666666666664,
+      "linear_probe_accuracy": 0.9861111111111112,
+      "linear_probe_macro_f1": 0.9850300436803975,
+      "mlp_probe_accuracy": 0.9513888888888888,
+      "mlp_probe_macro_f1": 0.9471197528482138,
+      "nonlinear_minus_linear_gap": -0.03472222222222232,
+      "linear_random_control_accuracy": 0.043560606060606064,
+      "mlp_random_control_accuracy": 0.047979797979797977,
+      "linear_selectivity": 0.9425505050505051,
+      "mlp_selectivity": 0.9034090909090908,
+      "verification_eer": 0.22784096078609772,
+      "verification_eer_pct": 22.78409607860977,
+      "conditional_speaker_entropy_bits": 4.007858150303625,
+      "normalized_conditional_speaker_entropy": 0.8741310642504143,
+      "speaker_cluster_mutual_info_bits": 0.5770289478555339,
+      "min_active_cluster_frame_count": 1,
+      "median_active_cluster_frame_count": 134.5,
+      "low_count_clusters_lt_30": 266
+    },
+    "gate3_phonetic_grouping": {
+      "pnmi": 0.23836194158801413,
+      "phone_purity": 0.09674879913588129,
+      "cluster_purity": 0.3079315387308714,
+      "ami": 0.1791432050480943,
+      "ari": 0.10262653297982435,
+      "within_speaker_abx_error": 0.3215,
+      "across_speaker_abx_error": 0.384,
+      "abx_speaker_drift_gap": 0.0625,
+      "abx_within_triplets": 1000,
+      "abx_across_triplets": 1000
+    },
+    "gate4_codebook_health": {
+      "num_clusters": 1024,
+      "active_clusters": 888,
+      "active_utilization": 0.8671875,
+      "active_utilization_pct": 86.71875,
+      "perplexity": 207.60511503485975,
+      "normalized_perplexity": 0.20273937015123022,
+      "effective_rank": 18.388317769368406,
+      "effective_rank_ratio": 0.14365873257319067,
+      "frame_rate_hz": 75.0,
+      "raw_bitrate_bps": 750.0,
+      "deduplicated_bitrate_bps": 601.5102053426153,
+      "dedup_tokens_per_sec": 60.151020534261534,
+      "total_dedup_tokens": 700923,
+      "total_frames": 873954
+    }
+  }
+}

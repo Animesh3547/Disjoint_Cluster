@@ -25,3 +25,9 @@ data/alignments/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Phase 1+ cached embeddings and codes
+outputs/phase1/cache/
+outputs/phase2/cache/
+outputs/phase2/checkpoints/
+
