@@ -298,7 +298,7 @@ def plot_fig8_frontier_progression() -> Path:
     chance = p1_sb["delta_summary"]["uniform_chance_floor_pct"]
     oracle_mlp = oracle["mlp_probe_pct"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 6.6), sharey=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 7.0), sharey=True)
 
     panel_a_offsets = {
         "EnCodec 24 kHz RVQ-1": (-75, 22),
@@ -409,9 +409,9 @@ def plot_fig8_frontier_progression() -> Path:
     fig.legend(merged.values(), merged.keys(), loc="lower center", ncol=4, fontsize=8.2, frameon=True, bbox_to_anchor=(0.5, 0.015))
 
     fig.suptitle("Purity vs. Unseen-Speaker Leakage Progression: Frozen HuBERT-L9 -> Phase 2A -> Phase 2B", fontsize=12.5, fontweight="bold", color=CHARCOAL)
-    fig.tight_layout(rect=[0.01, 0.09, 0.99, 0.94])
+    fig.tight_layout(rect=[0.01, 0.13, 0.99, 0.94])
     out_path = FIG_DIR / "fig8_phase2b_frontier_progression.png"
-    fig.savefig(out_path, dpi=300)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.18)
     plt.close(fig)
     return out_path
 
