@@ -33,3 +33,7 @@ outputs/phase2/checkpoints/
 outputs/phase2b/cache/
 outputs/phase2b/checkpoints/
 
+# Downloaded literature PDFs (tracked via literature/manifest.json and literature/MANIFEST.md)
+literature/pdfs/
+
+

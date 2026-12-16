@@ -1,0 +1,168 @@
+{
+  "total_papers": 8,
+  "verified_downloaded": 8,
+  "manual_download_required": 0,
+  "papers": [
+    {
+      "filename": "01_SpeechTokenizer_ICLR2024.pdf",
+      "short_name": "SpeechTokenizer",
+      "target_paper": "SpeechTokenizer: Unified Speech Tokenizer for Speech Language Models",
+      "venue_year": "ICLR 2024",
+      "priority_note": "Hierarchical RVQ semantic-acoustic disentanglement",
+      "status": "verified_downloaded",
+      "resolved_title": "SpeechTokenizer: Unified Speech Tokenizer for Speech Language Models",
+      "authors_or_year": "ICLR 2024",
+      "source_url": "https://arxiv.org/pdf/2308.16692.pdf",
+      "pages": 21,
+      "size_mb": 1.241,
+      "sha256": "c6b661ac5ac00948ff2d116a77e52e12e369717fd40fb67332b7e48c16534d8e",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "speechtokenizer",
+        "rvq"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "02_FACodec_NaturalSpeech3_2024.pdf",
+      "short_name": "NaturalSpeech 3 / FACodec",
+      "target_paper": "NaturalSpeech 3: Zero-Shot Speech Synthesis with Factorized Codec and Diffusion Models",
+      "venue_year": "ICML / arXiv 2024",
+      "priority_note": "Factorized content/prosody/timbre codec",
+      "status": "verified_downloaded",
+      "resolved_title": "NaturalSpeech 3: Zero-Shot Speech Synthesis with Factorized Codec and Diffusion Models",
+      "authors_or_year": "ICML / arXiv 2024",
+      "source_url": "https://arxiv.org/pdf/2403.03100.pdf",
+      "pages": 22,
+      "size_mb": 0.711,
+      "sha256": "9c7798d5c3f4f21144e1835c2c343f46f3c34679af17f3514042f973564af802",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "naturalspeech 3",
+        "prosody"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "03_Hierarchical_Audio_Codec_2025.pdf",
+      "short_name": "Hierarchical Audio Codec",
+      "target_paper": "Hierarchical Audio Codec (factorizing acoustic, phonetic, and lexical information)",
+      "venue_year": "arXiv 2025",
+      "priority_note": "Acoustic / phonetic / lexical hierarchy",
+      "status": "verified_downloaded",
+      "resolved_title": "Factorized RVQ-GAN For Disentangled Speech Tokenization",
+      "authors_or_year": "Sameer Khurana et al. (2025)",
+      "source_url": "https://arxiv.org/pdf/2506.15456.pdf",
+      "pages": 5,
+      "size_mb": 1.67,
+      "sha256": "4aa383f261829762107273f3603ae4790e5475858849302fdda7840d361dc8d6",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "hierarchical",
+        "phonetic",
+        "lexical"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "04_SACodec_AAAI2026.pdf",
+      "short_name": "SACodec",
+      "target_paper": "SACodec (semantic anchoring + second quantizer for acoustic residuals)",
+      "venue_year": "AAAI 2026",
+      "priority_note": "Semantic anchoring + residual quantizer",
+      "status": "verified_downloaded",
+      "resolved_title": "SACodec (semantic anchoring + second quantizer for acoustic residuals)",
+      "authors_or_year": "AAAI 2026",
+      "source_url": "https://arxiv.org/pdf/2512.20944.pdf",
+      "pages": 9,
+      "size_mb": 0.377,
+      "sha256": "b83124159fdb4c0eb1b8db267b75ee563da791a56ea92f7e09ba2b0c12f31929",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "sacodec",
+        "semantic"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "05_LSCodec_Interspeech2025.pdf",
+      "short_name": "LSCodec",
+      "target_paper": "LSCodec: Low-Bitrate and Speaker-Decoupled Discrete Speech Codec",
+      "venue_year": "Interspeech 2025",
+      "priority_note": "Low-bitrate speaker-decoupled (0.25 kbps at 25 Hz)",
+      "status": "verified_downloaded",
+      "resolved_title": "LSCodec: Low-Bitrate and Speaker-Decoupled Discrete Speech Codec",
+      "authors_or_year": "Interspeech 2025",
+      "source_url": "https://arxiv.org/pdf/2410.15764.pdf",
+      "pages": 5,
+      "size_mb": 0.742,
+      "sha256": "426673a85ae36a30906d7069656af0c68f177e92dc3cd613d0879dbdd209b841",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "lscodec",
+        "speaker"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "06_SDP-Codec_Interspeech2026.pdf",
+      "short_name": "SDP-Codec",
+      "target_paper": "SDP-Codec (global speaker branch, local content tokens, separate pitch pathway)",
+      "venue_year": "Interspeech 2026",
+      "priority_note": "Priority: Closest Stage 2 overlap",
+      "status": "verified_downloaded",
+      "resolved_title": "SDP-Codec (global speaker branch, local content tokens, separate pitch pathway)",
+      "authors_or_year": "Interspeech 2026",
+      "source_url": "https://arxiv.org/pdf/2606.21157.pdf",
+      "pages": 6,
+      "size_mb": 0.673,
+      "sha256": "f49b9fb7c45250182e0446049148cefb40e9548f1951d3af9cdaeb6bcee42583",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "sdp-codec",
+        "pitch"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "07_MSR-Codec_Interspeech2026.pdf",
+      "short_name": "MSR-Codec",
+      "target_paper": "MSR-Codec (separate semantic, timbre, prosody, and residual streams)",
+      "venue_year": "Interspeech 2026",
+      "priority_note": "Multi-stream semantic/timbre/prosody",
+      "status": "verified_downloaded",
+      "resolved_title": "MSR-Codec (separate semantic, timbre, prosody, and residual streams)",
+      "authors_or_year": "Interspeech 2026",
+      "source_url": "https://arxiv.org/pdf/2509.13068.pdf",
+      "pages": 5,
+      "size_mb": 0.377,
+      "sha256": "acc2a9b21a3bc2f8e6d690b1f399c5b39dc09e4c7499b90c7e066236694d4db4",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "msr-codec",
+        "prosody"
+      ],
+      "match_scope": "page1"
+    },
+    {
+      "filename": "08_ContextCodec_Interspeech2026.pdf",
+      "short_name": "ContextCodec",
+      "target_paper": "ContextCodec (separates content-focused context from acoustic details, ~500 bps)",
+      "venue_year": "Interspeech 2026",
+      "priority_note": "Content context vs. acoustic details (~500 bps)",
+      "status": "verified_downloaded",
+      "resolved_title": "ContextCodec (separates content-focused context from acoustic details, ~500 bps)",
+      "authors_or_year": "Interspeech 2026",
+      "source_url": "https://arxiv.org/pdf/2606.10591.pdf",
+      "pages": 6,
+      "size_mb": 0.696,
+      "sha256": "4f53ef2a64e3dd6173a34d57ee82ce2e01164dc7f581d128f52157b6df1d3067",
+      "page1_keyword_match": true,
+      "matched_keywords": [
+        "contextcodec",
+        "500"
+      ],
+      "match_scope": "page1"
+    }
+  ]
+}
