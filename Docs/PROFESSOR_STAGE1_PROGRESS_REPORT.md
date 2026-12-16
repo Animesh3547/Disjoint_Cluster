@@ -91,11 +91,11 @@ Every model below was evaluated identically on `LibriSpeech dev-clean` View B (`
 * **Codebook Health, Bitrate, and Mean Segment Duration (Gate 4):** Guards against dead centroids (`100%` active) and dimensional collapse (`eRank = 124.82`), while rising Normalized Perplexity and deduplicated bitrate (`297.0 bps`, `25.74 ms/token`) pinpoint transition flickering.
 * **WCSR, Word Dedup Similarity, Ownership, and Collisions (Gate 5):** Tracks boundary shifts across speakers (`WCSR`) and collapses consecutive duplicates per word (e.g., **`[14, 14, 88, 88] → [14, 88]`**) to measure normalized edit similarity when strangers utter the same word. Reaching **`0.5568` Word Dedup Sim**, **`85.0%` Unique Phone Ownership**, and halving `G–K` collision guarantees stronger cross-speaker word barcodes and stop separation.
 
-### High-Signal Visual Evidence (Strict 2-Color IEEE Figures)
-1. [fig_ieee_1_contingency_heatmaps.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures_ieee/fig_ieee_1_contingency_heatmaps.png) — Dual contingency heatmaps contrasting speaker-dominated `EnCodec` cells against phonetic specialization in `HuBERT-L9`.
-2. [fig_ieee_2_training_health.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures_ieee/fig_ieee_2_training_health.png) — Phase 2B 5,000-step T4 training curves (`12.7584 → 3.7710` training loss, `3.8085` best validation loss, `+0.0375` overfit gap, `0` skips).
-3. [fig_ieee_3_frontier_trajectory.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures_ieee/fig_ieee_3_frontier_trajectory.png) — Purity-vs-Leakage frontier showing the shift from frozen baselines through Phase 2A and Phase 2B toward the Oracle Phoneme Floor.
-4. [fig_ieee_4_before_after_tsne.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures_ieee/fig_ieee_4_before_after_tsne.png) — Before-vs-after t-SNE visualization across `3,600` identical unseen-speaker frames colored by phoneme and speaker.
+### Diagnostic Figures (4 Original High-Signal Visualizations)
+1. [fig2_dual_contingency_heatmaps.png](file:///D:/Casper/Disjoint_cluster/outputs/phase1/figures/fig2_dual_contingency_heatmaps.png) — Dual contingency heatmaps contrasting speaker-dominated `EnCodec` cells against phonetic specialization in `HuBERT-L9`.
+2. [fig7_phase2b_training_curves.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures/fig7_phase2b_training_curves.png) — Phase 2B 5,000-step T4 training curves (`12.7584 → 3.7710` training loss, `3.8085` best validation loss, `+0.0375` overfit gap, `0` skips).
+3. [fig8_phase2b_frontier_progression.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures/fig8_phase2b_frontier_progression.png) — Purity-vs-Leakage frontier showing the shift from frozen baselines through Phase 2A and Phase 2B toward the Oracle Phoneme Floor.
+4. [fig9_phase2b_before_vs_after_pca_tsne.png](file:///D:/Casper/Disjoint_cluster/outputs/phase2b/figures/fig9_phase2b_before_vs_after_pca_tsne.png) — Before-vs-after t-SNE visualization across `3,600` identical unseen-speaker frames colored by phoneme and speaker.
 
 ---
 

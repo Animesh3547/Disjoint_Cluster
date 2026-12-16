@@ -1,9 +1,10 @@
-"""Compile strict 2-color IEEE progress report PDF in natural academic prose.
+"""Compile 2-color IEEE-styled progress report PDF embedding the 4 original full-color figures.
 
-Reads all metrics directly from verified Phase 0-2B JSON artifacts on disk, embeds
-strictly the 4 IEEE-palette figures from outputs/phase2b/figures_ieee/, completes
-all Table 1 ms/tok values, renders Unicode subscripts/inequalities cleanly, and
-outputs a breathable 6-7 page advisor PDF:
+Reads all metrics directly from verified Phase 0-2B JSON artifacts on disk, applies the
+strict 2-color IEEE palette (#00629B IEEE Master Blue + Black/Cool Grays) strictly to
+PDF document chrome, white academic header block, DejaVuSerif body typography, and
+booktabs tables (zero vertical lines), while keeping the 4 original full-color figures
+unmodified on disk:
   Docs/Stage1_Research_Progress_Report_Workstation_Pitch.pdf
 """
 
@@ -49,22 +50,24 @@ PITCH_DIAG_PATH = ROOT_DIR / "outputs" / "phase2b" / "phase2b_pitch_diagnostics.
 HEALTH_HISTORY_PATH = ROOT_DIR / "outputs" / "phase2b" / "health_history.json"
 TRAIN_LOG_PATH = ROOT_DIR / "outputs" / "phase2b" / "train_log.json"
 
-IEEE_FIG_DIR = ROOT_DIR / "outputs" / "phase2b" / "figures_ieee"
-SELECTED_IEEE_FIGURES = [
-    ("Figure 1", IEEE_FIG_DIR / "fig_ieee_1_contingency_heatmaps.png", "Dual Contingency Heatmaps: EnCodec 24 kHz and Kyutai Mimi speaker heat vs. HuBERT-L9 phonetic specialization."),
-    ("Figure 2", IEEE_FIG_DIR / "fig_ieee_2_training_health.png", "Phase 2B 5,000-Step Cloud Training Health (1x Tesla T4 fp16): Smooth convergence (overfit gap +0.0375), 100% utilization, and 0 scaler skips."),
-    ("Figure 3", IEEE_FIG_DIR / "fig_ieee_3_frontier_trajectory.png", "Purity vs. Unseen-Speaker Leakage Trajectory: Progression from frozen baselines through Phase 2A and Phase 2B toward the Oracle Phoneme Floor."),
-    ("Figure 4", IEEE_FIG_DIR / "fig_ieee_4_before_after_tsne.png", "Before vs. After Phase 2B Adaptation (3,600 Identical Unseen-Speaker Frames): Phoneme cluster preservation alongside unseen-speaker mixing."),
+# Exact 4 original unmodified full-color figures on disk ("Same to Same")
+ORIGINAL_FIGURES = [
+    ("Figure 1", ROOT_DIR / "outputs" / "phase1" / "figures" / "fig2_dual_contingency_heatmaps.png", "Dual Contingency Heatmaps (Phase 1): EnCodec 24 kHz and Kyutai Mimi speaker heat vs. HuBERT-L9 phonetic specialization."),
+    ("Figure 2", ROOT_DIR / "outputs" / "phase2b" / "figures" / "fig7_phase2b_training_curves.png", "Phase 2B 5,000-Step Cloud Training Health (1x Tesla T4 fp16): Smooth convergence (overfit gap +0.0375), 100% utilization, and 0 scaler skips."),
+    ("Figure 3", ROOT_DIR / "outputs" / "phase2b" / "figures" / "fig8_phase2b_frontier_progression.png", "Purity vs. Unseen-Speaker Leakage Trajectory: Progression from frozen baselines through Phase 2A and Phase 2B toward the Oracle Phoneme Floor."),
+    ("Figure 4", ROOT_DIR / "outputs" / "phase2b" / "figures" / "fig9_phase2b_before_vs_after_pca_tsne.png", "Before vs. After Phase 2B Adaptation (3,600 Identical Unseen-Speaker Frames): Phoneme cluster preservation alongside unseen-speaker mixing."),
 ]
 
-# Strict 2-Color Standard IEEE Palette (IEEE Master Blue + Neutral Charcoal/Cool Grayscale)
+# Strict 2-Color Standard IEEE Document Palette (#00629B IEEE Master Blue + Black/Cool Grays)
 IEEE_BLUE = colors.HexColor("#00629B")
-IEEE_NAVY = colors.HexColor("#003B5C")
+IEEE_DARK = colors.HexColor("#003B5C")
 IEEE_TINT = colors.HexColor("#EEF4F8")
 CHARCOAL = colors.HexColor("#1A1A1A")
-GRAY_DARK = colors.HexColor("#5B6770")
+GRAY_COOL = colors.HexColor("#63666A")
 GRAY_BORDER = colors.HexColor("#D9D9D6")
 GRAY_ALT = colors.HexColor("#F7F8FA")
+
+EMPTY_SET_MARKUP = '<font name="DejaVu">∅</font>'
 
 
 class NumberedCanvas(canvas.Canvas):
@@ -94,40 +97,42 @@ class NumberedCanvas(canvas.Canvas):
             self.setStrokeColor(GRAY_BORDER)
             self.setLineWidth(0.5)
             self.line(0.58 * inch, height - 0.45 * inch, width - 0.58 * inch, height - 0.45 * inch)
-            self.setFont("DejaVu", 7.3)
-            self.setFillColor(GRAY_DARK)
+            self.setFont("DejaVuSerif", 7.2)
+            self.setFillColor(GRAY_COOL)
             self.drawString(0.58 * inch, height - 0.39 * inch, "Speaker-Invariant Disjoint Phonetic Tokenization (Stage 1) and Resynthesis Roadmap (Stage 2)")
             self.drawRightString(width - 0.58 * inch, height - 0.39 * inch, "Progress Report")
 
         self.setStrokeColor(GRAY_BORDER)
         self.setLineWidth(0.5)
         self.line(0.58 * inch, 0.47 * inch, width - 0.58 * inch, 0.47 * inch)
-        self.setFont("DejaVu", 7.3)
-        self.setFillColor(GRAY_DARK)
+        self.setFont("DejaVuSerif", 7.2)
+        self.setFillColor(GRAY_COOL)
         self.drawString(0.58 * inch, 0.33 * inch, "Offline Evaluation: LibriSpeech dev-clean View B (24 Unseen Speakers, seed = 42)")
         self.drawRightString(width - 0.58 * inch, 0.33 * inch, f"Page {page_num} of {page_count}")
         self.restoreState()
 
 
-def _register_unicode_fonts() -> None:
+def _register_fonts() -> None:
+    """Register bundled DejaVuSerif (body) and DejaVu (sans headers / empty-set glyph)."""
     font_dir = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
-    reg = font_dir / "DejaVuSans.ttf"
-    bold = font_dir / "DejaVuSans-Bold.ttf"
-    italic = font_dir / "DejaVuSans-Oblique.ttf"
-    bold_italic = font_dir / "DejaVuSans-BoldOblique.ttf"
-    if not reg.exists() or not bold.exists():
-        raise FileNotFoundError(f"DejaVuSans fonts not found in {font_dir}")
-    pdfmetrics.registerFont(TTFont("DejaVu", str(reg)))
-    pdfmetrics.registerFont(TTFont("DejaVu-Bold", str(bold)))
-    pdfmetrics.registerFont(TTFont("DejaVu-Italic", str(italic if italic.exists() else reg)))
-    pdfmetrics.registerFont(TTFont("DejaVu-BoldItalic", str(bold_italic if bold_italic.exists() else bold)))
-    registerFontFamily(
-        "DejaVu",
-        normal="DejaVu",
-        bold="DejaVu-Bold",
-        italic="DejaVu-Italic",
-        boldItalic="DejaVu-BoldItalic",
-    )
+    for fam, prefix in [("DejaVu", "DejaVuSans"), ("DejaVuSerif", "DejaVuSerif")]:
+        reg = font_dir / f"{prefix}.ttf"
+        bold = font_dir / f"{prefix}-Bold.ttf"
+        italic = font_dir / f"{prefix}-Italic.ttf" if fam == "DejaVuSerif" else font_dir / f"{prefix}-Oblique.ttf"
+        bold_italic = font_dir / f"{prefix}-BoldItalic.ttf" if fam == "DejaVuSerif" else font_dir / f"{prefix}-BoldOblique.ttf"
+        if not reg.exists() or not bold.exists():
+            raise FileNotFoundError(f"{prefix} fonts not found in {font_dir}")
+        pdfmetrics.registerFont(TTFont(fam, str(reg)))
+        pdfmetrics.registerFont(TTFont(f"{fam}-Bold", str(bold)))
+        pdfmetrics.registerFont(TTFont(f"{fam}-Italic", str(italic if italic.exists() else reg)))
+        pdfmetrics.registerFont(TTFont(f"{fam}-BoldItalic", str(bold_italic if bold_italic.exists() else bold)))
+        registerFontFamily(
+            fam,
+            normal=fam,
+            bold=f"{fam}-Bold",
+            italic=f"{fam}-Italic",
+            boldItalic=f"{fam}-BoldItalic",
+        )
 
 
 def _load_verified_data() -> dict[str, Any]:
@@ -169,85 +174,93 @@ def _load_verified_data() -> dict[str, Any]:
 def _build_styles() -> dict[str, ParagraphStyle]:
     base = getSampleStyleSheet()
     return {
-        "TitleBanner": ParagraphStyle(
-            "TitleBanner", parent=base["Title"], fontName="DejaVu-Bold",
-            fontSize=13.8, leading=17.4, textColor=colors.white, alignment=TA_LEFT, spaceAfter=3,
+        "HeaderTitle": ParagraphStyle(
+            "HeaderTitle", parent=base["Title"], fontName="DejaVuSerif-Bold",
+            fontSize=13.5, leading=17.0, textColor=CHARCOAL, alignment=TA_LEFT, spaceAfter=3,
         ),
-        "SubBanner": ParagraphStyle(
-            "SubBanner", parent=base["Normal"], fontName="DejaVu",
-            fontSize=8.1, leading=11.0, textColor=IEEE_TINT, alignment=TA_LEFT,
+        "HeaderSub": ParagraphStyle(
+            "HeaderSub", parent=base["Normal"], fontName="DejaVu-Bold",
+            fontSize=8.0, leading=10.8, textColor=IEEE_BLUE, alignment=TA_LEFT,
         ),
         "H1": ParagraphStyle(
             "H1", parent=base["Heading1"], fontName="DejaVu-Bold",
-            fontSize=11.2, leading=14.2, textColor=IEEE_NAVY, spaceBefore=10, spaceAfter=3.5,
+            fontSize=10.8, leading=13.6, textColor=IEEE_BLUE, spaceBefore=9, spaceAfter=3,
         ),
         "H2": ParagraphStyle(
             "H2", parent=base["Heading2"], fontName="DejaVu-Bold",
-            fontSize=9.4, leading=12.4, textColor=IEEE_BLUE, spaceBefore=7, spaceAfter=2.5,
+            fontSize=9.0, leading=11.8, textColor=IEEE_DARK, spaceBefore=6, spaceAfter=2,
         ),
         "Body": ParagraphStyle(
-            "Body", parent=base["Normal"], fontName="DejaVu",
-            fontSize=8.8, leading=12.2, textColor=CHARCOAL, spaceAfter=4.0,
+            "Body", parent=base["Normal"], fontName="DejaVuSerif",
+            fontSize=8.6, leading=12.0, textColor=CHARCOAL, spaceAfter=3.8,
         ),
         "Bullet": ParagraphStyle(
-            "Bullet", parent=base["Normal"], fontName="DejaVu",
-            fontSize=8.7, leading=12.0, leftIndent=12, firstLineIndent=-8,
-            textColor=CHARCOAL, spaceAfter=3.0,
+            "Bullet", parent=base["Normal"], fontName="DejaVuSerif",
+            fontSize=8.5, leading=11.8, leftIndent=11, firstLineIndent=-7,
+            textColor=CHARCOAL, spaceAfter=2.8,
         ),
         "CalloutTitle": ParagraphStyle(
             "CalloutTitle", parent=base["Normal"], fontName="DejaVu-Bold",
-            fontSize=9.2, leading=12.0, textColor=IEEE_NAVY, spaceAfter=2.5,
+            fontSize=9.0, leading=11.6, textColor=IEEE_BLUE, spaceAfter=2.2,
         ),
         "CalloutBody": ParagraphStyle(
-            "CalloutBody", parent=base["Normal"], fontName="DejaVu",
-            fontSize=8.3, leading=11.6, textColor=CHARCOAL, spaceAfter=2.0,
+            "CalloutBody", parent=base["Normal"], fontName="DejaVuSerif",
+            fontSize=8.1, leading=11.4, textColor=CHARCOAL, spaceAfter=1.8,
         ),
         "TableHeader": ParagraphStyle(
             "TableHeader", parent=base["Normal"], fontName="DejaVu-Bold",
-            fontSize=6.8, leading=8.6, textColor=colors.white, alignment=TA_CENTER,
+            fontSize=6.7, leading=8.4, textColor=CHARCOAL, alignment=TA_CENTER,
+        ),
+        "TableHeaderLeft": ParagraphStyle(
+            "TableHeaderLeft", parent=base["Normal"], fontName="DejaVu-Bold",
+            fontSize=6.7, leading=8.4, textColor=CHARCOAL, alignment=TA_LEFT,
         ),
         "TableCell": ParagraphStyle(
-            "TableCell", parent=base["Normal"], fontName="DejaVu",
-            fontSize=7.0, leading=9.2, textColor=CHARCOAL, alignment=TA_LEFT,
+            "TableCell", parent=base["Normal"], fontName="DejaVuSerif",
+            fontSize=6.8, leading=9.0, textColor=CHARCOAL, alignment=TA_LEFT,
         ),
         "TableCellCenter": ParagraphStyle(
-            "TableCellCenter", parent=base["Normal"], fontName="DejaVu",
-            fontSize=6.9, leading=9.0, textColor=CHARCOAL, alignment=TA_CENTER,
+            "TableCellCenter", parent=base["Normal"], fontName="DejaVuSerif",
+            fontSize=6.7, leading=8.8, textColor=CHARCOAL, alignment=TA_CENTER,
         ),
         "Caption": ParagraphStyle(
-            "Caption", parent=base["Normal"], fontName="DejaVu-Italic",
-            fontSize=7.7, leading=10.5, textColor=GRAY_DARK, alignment=TA_CENTER, spaceBefore=2.5, spaceAfter=6.5,
+            "Caption", parent=base["Normal"], fontName="DejaVuSerif-Italic",
+            fontSize=7.6, leading=10.3, textColor=GRAY_COOL, alignment=TA_CENTER, spaceBefore=2, spaceAfter=5.5,
         ),
         "Note": ParagraphStyle(
-            "Note", parent=base["Normal"], fontName="DejaVu-Italic",
-            fontSize=7.5, leading=10.2, textColor=GRAY_DARK, spaceAfter=4.0,
+            "Note", parent=base["Normal"], fontName="DejaVuSerif-Italic",
+            fontSize=7.3, leading=9.9, textColor=GRAY_COOL, spaceAfter=3.8,
         ),
     }
 
 
-def _styled_table(data: list[list[Any]], col_widths: list[float], highlight_rows: dict[int, colors.Color] | None = None) -> Table:
+def _booktabs_table(data: list[list[Any]], col_widths: list[float], highlight_rows: dict[int, colors.Color] | None = None) -> Table:
+    """Booktabs-style table with zero vertical lines and clean horizontal IEEE rules."""
     tbl = Table(data, colWidths=col_widths, repeatRows=1)
     style_cmds: list[tuple[Any, ...]] = [
-        ("BACKGROUND", (0, 0), (-1, 0), IEEE_NAVY),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("BACKGROUND", (0, 0), (-1, 0), IEEE_TINT),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("GRID", (0, 0), (-1, -1), 0.35, GRAY_BORDER),
-        ("TOPPADDING", (0, 0), (-1, -1), 3.4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 3.6),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 3.6),
+        ("LINEABOVE", (0, 0), (-1, 0), 1.1, CHARCOAL),
+        ("LINEBELOW", (0, 0), (-1, 0), 0.85, IEEE_BLUE),
+        ("LINEBELOW", (0, -1), (-1, -1), 1.1, CHARCOAL),
+        ("TOPPADDING", (0, 0), (-1, -1), 3.3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.3),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3.5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3.5),
     ]
     for r_idx in range(1, len(data)):
         bg = highlight_rows.get(r_idx) if highlight_rows else None
         if bg is None:
             bg = GRAY_ALT if r_idx % 2 == 0 else colors.white
         style_cmds.append(("BACKGROUND", (0, r_idx), (-1, r_idx), bg))
+        if r_idx < len(data) - 1:
+            style_cmds.append(("LINEBELOW", (0, r_idx), (-1, r_idx), 0.35, GRAY_BORDER))
     tbl.setStyle(TableStyle(style_cmds))
     return tbl
 
 
 def _figure_block(label: str, path: Path, caption: str, max_w: float, max_h: float, styles: dict[str, ParagraphStyle]) -> KeepTogether:
-    assert path.exists(), f"Missing IEEE figure: {path}"
+    assert path.exists(), f"Missing original figure: {path}"
     with PILImage.open(path) as im:
         w_px, h_px = im.size
     aspect = w_px / float(h_px)
@@ -259,7 +272,7 @@ def _figure_block(label: str, path: Path, caption: str, max_w: float, max_h: flo
     img = Image(str(path), width=draw_w, height=draw_h)
     img.hAlign = "CENTER"
     cap_p = Paragraph(f"<b>{label}:</b> {caption}", styles["Caption"])
-    return KeepTogether([Spacer(1, 3), img, cap_p])
+    return KeepTogether([Spacer(1, 2.5), img, cap_p])
 
 
 def _build_table1_rows(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> tuple[list[list[Any]], dict[int, colors.Color]]:
@@ -267,7 +280,6 @@ def _build_table1_rows(data: dict[str, Any], styles: dict[str, ParagraphStyle]) 
     h_step = data["h_by_step"]
     dur_by_name = {d["model"]: d for d in data["diag"]["token_flicker_and_duration"]}
 
-    # Verified segment durations from Docs/WORKSTATION_PROOF_PACKET.md and phase2b_pitch_diagnostics.json
     verified_ms_tok = {
         "Oracle Phoneme Floor": f"{dur_by_name['Oracle Phoneme Floor']['mean_segment_duration_ms']:.2f}",
         "EnCodec 24 kHz RVQ-1": "16.63",
@@ -280,7 +292,7 @@ def _build_table1_rows(data: dict[str, Any], styles: dict[str, ParagraphStyle]) 
         "Model / Stage (K=200 unless noted)", "Rate (Hz)", "Lin Spk % (↓)", "MLP Spk % (↓)",
         "EER % (→48.37%)", "PNMI (↑)", "Across ABX % (↓)", "Norm PPL", "Eff. Rank", "Dedup bps", "Mean Seg (ms/tok)",
     ]
-    rows: list[list[Any]] = [[Paragraph(h, styles["TableHeader"]) for h in headers]]
+    rows: list[list[Any]] = [[Paragraph(headers[0], styles["TableHeaderLeft"])] + [Paragraph(h, styles["TableHeader"]) for h in headers[1:]]]
     highlights: dict[int, colors.Color] = {}
 
     p1_keys = [
@@ -347,7 +359,7 @@ def _build_table2_rows(data: dict[str, Any], styles: dict[str, ParagraphStyle]) 
         "Unique Phone Own % (↑)", "G–K Collision (↓)", "CH–JH Collision (↓)",
         "SH–ZH Collision (↓)", "Worst Colliding Pair (↓)",
     ]
-    rows: list[list[Any]] = [[Paragraph(h, styles["TableHeader"]) for h in headers]]
+    rows: list[list[Any]] = [[Paragraph(headers[0], styles["TableHeaderLeft"])] + [Paragraph(h, styles["TableHeader"]) for h in headers[1:]]]
     highlights: dict[int, colors.Color] = {}
 
     def _pair(pairs: list[dict[str, Any]], a: str, b: str) -> str:
@@ -403,7 +415,7 @@ def _build_table2_rows(data: dict[str, Any], styles: dict[str, ParagraphStyle]) 
 
 
 def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
-    _register_unicode_fonts()
+    _register_fonts()
     data = _load_verified_data()
     styles = _build_styles()
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -447,29 +459,33 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
     val_s2500 = float(data["h_by_step"][2500]["val_loss"])
     val_s5000 = float(tlog["best_val_loss"])
 
-    # Banner
-    banner = Table(
-        [[Paragraph(
-            "Research Progress Report: Speaker-Invariant Disjoint Phonetic Tokenization (Stage 1)<br/>"
-            "and Conditioned Resynthesis Roadmap (Stage 2)",
-            styles["TitleBanner"],
-        )],
-         [Paragraph(
-             "Audio-Only Phonetic Codebook (K=200, 50 Hz, 382.2 bps Raw Ceiling) • Strict 3-Way Speaker Disjointness (seed = 42)",
-             styles["SubBanner"],
-         )]],
+    # White Academic Header Block (strictly 2-color IEEE: #00629B rules + Charcoal serif title)
+    header_block = Table(
+        [
+            [Paragraph(
+                "Research Progress Report: Speaker-Invariant Disjoint Phonetic Tokenization (Stage 1) "
+                "and Conditioned Resynthesis Roadmap (Stage 2)",
+                styles["HeaderTitle"],
+            )],
+            [Paragraph(
+                "Audio-Only Phonetic Codebook (K = 200, 50 Hz, 382.2 bps Raw Ceiling)  •  Strict 3-Way Speaker Disjointness (seed = 42)",
+                styles["HeaderSub"],
+            )],
+        ],
         colWidths=[usable_w],
     )
-    banner.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), IEEE_NAVY),
-        ("TOPPADDING", (0, 0), (-1, 0), 9),
-        ("BOTTOMPADDING", (0, -1), (-1, -1), 9),
-        ("LEFTPADDING", (0, 0), (-1, -1), 11),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 11),
+    header_block.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+        ("LINEABOVE", (0, 0), (-1, 0), 2.0, IEEE_BLUE),
+        ("LINEBELOW", (0, -1), (-1, -1), 0.85, GRAY_BORDER),
+        ("TOPPADDING", (0, 0), (-1, 0), 7),
+        ("BOTTOMPADDING", (0, -1), (-1, -1), 7),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
     ]))
-    story.extend([banner, Spacer(1, 6)])
+    story.extend([header_block, Spacer(1, 6)])
 
-    # Executive Summary Box (IEEE Blue + #EEF4F8 tint)
+    # Executive Summary Callout (#EEF4F8 tint + #00629B left accent rule, zero vertical grid box clutter)
     callout = Table(
         [
             [Paragraph("Executive Summary and Bounded Workstation Compute Request", styles["CalloutTitle"])],
@@ -486,8 +502,9 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
     )
     callout.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), IEEE_TINT),
-        ("BOX", (0, 0), (-1, -1), 0.9, IEEE_BLUE),
-        ("LINEBEFORE", (0, 0), (0, -1), 3.4, IEEE_BLUE),
+        ("LINEABOVE", (0, 0), (-1, 0), 0.75, IEEE_BLUE),
+        ("LINEBELOW", (0, -1), (-1, -1), 0.75, IEEE_BLUE),
+        ("LINEBEFORE", (0, 0), (0, -1), 3.0, IEEE_BLUE),
         ("LEFTPADDING", (0, 0), (-1, -1), 9),
         ("RIGHTPADDING", (0, 0), (-1, -1), 9),
         ("TOPPADDING", (0, 0), (0, 0), 6),
@@ -504,7 +521,7 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
             "The goal of Stage 1 is to construct an audio-only phonetic speech tokenizer—specifically, a phone-anchored disjoint cluster codebook—that converts raw 16 kHz waveforms directly into discrete, speaker-invariant phonetic unit IDs without relying on Automatic Speech Recognition (ASR) text bottlenecks or waveform reconstruction losses. Stage 1 enforces two geometric constraints in the encoder's high-dimensional latent space (256-D and 768-D, never in flattened 2D plots reserved strictly for visual inspection):",
             styles["Body"],
         ),
-        Paragraph("• <b>Rule 1 — Strictly Disjoint Assignment (C<sub>i</sub> ∩ C<sub>j</sub> = ∅, Q = 1):</b> Every 20 ms speech frame (50 Hz) maps to exactly one integer cluster ID via hard nearest-centroid (argmax) lookup at inference (0% probability blending).", styles["Bullet"]),
+        Paragraph(f"• <b>Rule 1 — Strictly Disjoint Assignment (C<sub>i</sub> ∩ C<sub>j</sub> = {EMPTY_SET_MARKUP}, Q = 1):</b> Every 20 ms speech frame (50 Hz) maps to exactly one integer cluster ID via hard nearest-centroid (argmax) lookup at inference (0% probability blending).", styles["Bullet"]),
         Paragraph("• <b>Rule 2 — Phonetic and Rhyme-Family Territory Purity:</b> Voronoi boundaries separate contrasting speech sounds and minimal pairs (such as <i>cat</i> vs. <i>hat</i>, or <i>-at</i> vs. <i>-ick</i>) rather than splitting identical sounds across talkers of different pitches or vocal-tract lengths. Because the K = 200 codebook exceeds the ~41 English base phonemes and 50 Modified Rhyme Test (MRT) rhyme lists, a rhyming unit such as <i>-at</i> (/æ/ + /t/) receives a dedicated, non-overlapping cluster sequence never shared with <i>-ick</i> (/ɪ/ + /k/).", styles["Bullet"]),
         Paragraph("• <b>Exact Stage 1 Deliverable:</b> A compact ~57.29 MB trainable module atop a frozen pretrained HuBERT-base backbone (fine-tuned Transformer Layers 10–11, an L2-normalized 768 → 256 projection head, and K = 200 unit-norm centroids; 14.49M adapted parameters out of 94.69M total at inference), emitting a single integer sequence z<sub>1:T</sub> ∈ {0, ..., 199}<sup>T</sup> at a raw ceiling of <b>382.2 bps</b> (50 Hz × log<sub>2</sub> 200) and targeting ~200–220 bps after run-length deduplication.", styles["Bullet"]),
     ]))
@@ -528,16 +545,16 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
         styles["Body"],
     ))
     pos_headers = ["Technical Dimension", "Spin (2023) &amp; DC-Spin (Interspeech 2025)", "PINT (Interspeech 2026)", "Our Stage 1 System (Target End of Phase 4)"]
-    pos_rows = [[Paragraph(h, styles["TableHeader"]) for h in pos_headers]]
+    pos_rows = [[Paragraph(pos_headers[0], styles["TableHeaderLeft"])] + [Paragraph(h, styles["TableHeader"]) for h in pos_headers[1:]]]
     for row in [
         ["Supervision and Text Bottleneck", "Self-supervised swapped clustering; relies on optional supervised fine-tuning with ASR or phoneme labels for peak accuracy.", "Requires text transcripts during training (2-layer Transformer decoder trained with cross-entropy over phonemized text).", "<b>Audio-space invariance only</b> — zero text transcripts, zero CTC, and zero phoneme decoder at training or inference."],
         ["Source of Speaker Invariance", "Synthetic fundamental frequency and formant scaling only (single-speaker augmentation); misses real accent shifts.", "Real parallel multi-speaker utterances aligned via Soft-DTW and word-level contrastive loss.", "<b>Hybrid:</b> Voicing-safe (&lt; 350 Hz preserved) formant warping <b>plus</b> real cross-speaker parallel attraction (VCTK and MRT)."],
         ["Minimal-Pair Boundaries", "No explicit minimal-pair repulsion; uniform Sinkhorn balancing blurs voiced/unvoiced twins (CH–JH, SH–ZH).", "Explicitly <b>skips</b> minimal pairs during negative sampling (filters out negative words with high phoneme overlap).", "<b>Targets minimal pairs directly:</b> Same-speaker repulsion separates contrasting onsets (/k/ vs. /h/, CH vs. JH) while attracting shared codas (/æt/)."],
-        ["Quantization and Guarantees", "Learned prototype codebook with hard lookup at inference; no formal multi-gate disjointness or collision audit.", "Continuous invariance training first, followed by post-hoc k-means clustering and BPE compression (~56 bps).", "<b>End-to-end single-code disjoint Voronoi codebook</b> (Q = 1, C<sub>i</sub> ∩ C<sub>j</sub> = ∅, 382.2 bps raw / &lt; 220 bps deduplicated) verified by 5 automated gates."],
+        ["Quantization and Guarantees", "Learned prototype codebook with hard lookup at inference; no formal multi-gate disjointness or collision audit.", "Continuous invariance training first, followed by post-hoc k-means clustering and BPE compression (~56 bps).", f"<b>End-to-end single-code disjoint Voronoi codebook</b> (Q = 1, C<sub>i</sub> ∩ C<sub>j</sub> = {EMPTY_SET_MARKUP}, 382.2 bps raw / &lt; 220 bps deduplicated) verified by 5 automated gates."],
     ]:
         pos_rows.append([Paragraph(c, styles["TableCell"]) for c in row])
     story.extend([
-        _styled_table(pos_rows, [1.24 * inch, 2.02 * inch, 2.02 * inch, 2.06 * inch]),
+        _booktabs_table(pos_rows, [1.24 * inch, 2.02 * inch, 2.02 * inch, 2.06 * inch]),
         Spacer(1, 3.5),
         Paragraph("By the end of Phase 4, this positions our tokenizer as an audio-only front end built specifically to separate minimal-pair consonant onsets while locking shared rhyming units into repeatable clusters across unseen speakers.", styles["Body"]),
     ])
@@ -553,7 +570,7 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
     t1_widths = [1.82 * inch, 0.44 * inch, 0.52 * inch, 0.52 * inch, 0.60 * inch, 0.50 * inch, 0.58 * inch, 0.54 * inch, 0.54 * inch, 0.62 * inch, 0.66 * inch]
     story.append(KeepTogether([
         Paragraph("Table 1: Gates 1–4 — Unseen-Speaker Erasure, Phonetic Grouping, Codebook Health, Bitrate, and Segment Duration", styles["H2"]),
-        _styled_table(t1_rows, t1_widths, highlight_rows=t1_hi),
+        _booktabs_table(t1_rows, t1_widths, highlight_rows=t1_hi),
         Spacer(1, 2),
         Paragraph(
             "*Phase 2B Normalized Perplexity values (0.9786* and 0.9824*) reflect held-out validation perplexity logged during training; corresponding unseen-test Normalized Perplexity under Gate 4 is 0.9708 (step 2,500) and 0.9752 (step 5,000). Raw bitrate is fixed at 382.2 bps for all 50 Hz, K = 200 models.",
@@ -565,7 +582,7 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
     t2_widths = [1.90 * inch, 0.76 * inch, 0.76 * inch, 0.78 * inch, 0.76 * inch, 0.76 * inch, 0.76 * inch, 0.86 * inch]
     story.append(KeepTogether([
         Paragraph("Table 2: Gate 5 — High-Dimensional Phonetic Disjointness, Repetition Stability, and Voicing Collisions", styles["H2"]),
-        _styled_table(t2_rows, t2_widths, highlight_rows=t2_hi),
+        _booktabs_table(t2_rows, t2_widths, highlight_rows=t2_hi),
         Spacer(1, 2),
         Paragraph(
             f"†Kyutai Mimi L1 assigns K = 2048 codes across 40 phonemes, inflating dominant ownership while collapsing to 0.1180 across-speaker mode agreement and 0.0515 phoneme edit similarity. ‡Frozen HuBERT-L9 G–K = 0.5296 is measured directly from cached test cluster IDs. "
@@ -582,21 +599,21 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
     story.extend([
         Paragraph("What Each Metric Means and Guarantees", styles["H2"]),
         Paragraph("• <b>Zero-Overlap Verification (Gate 1):</b> Confirms mathematically that every 20 ms speech frame maps to exactly one integer ID in [0, 199] with 0% probability blending, guaranteeing discrete symbolic transmission capped at 382.2 bps.", styles["Bullet"]),
-        Paragraph("• <b>Linear and MLP Speaker Probes (Gate 2):</b> Tests whether classifiers can recognize an unseen stranger solely from cluster histograms. Even with 100% ground-truth phonemes (Oracle Floor), classifiers achieve 18.43% linear and 16.10% MLP accuracy simply because different LibriSpeech speakers read different <b>book chapters</b> with distinct vocabulary. Dropping frozen HuBERT's probes from 81.94% / 70.96% down to 48.11% / 39.27% (surpassing Kyutai Mimi's 41.54% MLP probe) confirms that vocal-tract and pitch cues have been stripped.", styles["Bullet"]),
+        Paragraph("• <b>Linear and MLP Speaker Probes (Gate 2):</b> Tests whether classifiers can recognize an unseen speaker solely from cluster histograms. Even with 100% ground-truth phonemes (Oracle Floor), classifiers achieve 18.43% linear and 16.10% MLP accuracy simply because different LibriSpeech speakers read different <b>book chapters</b> with distinct vocabulary. Dropping frozen HuBERT's probes from 81.94% / 70.96% down to 48.11% / 39.27% (surpassing Kyutai Mimi's 41.54% MLP probe) confirms that vocal-tract and pitch cues have been stripped.", styles["Bullet"]),
         Paragraph(f"• <b>Unseen-Speaker Verification EER (Gate 2):</b> Measures whether two recordings come from the same unseen person via cosine similarity of cluster distributions (50.0% = random coin flip; 48.37% = Oracle text-passage ceiling). Reaching <b>{eer_best:.2f}% EER</b> proves pairwise voice signatures are nearly eliminated.", styles["Bullet"]),
         Paragraph("• <b>PNMI and Across-Speaker ABX Error (Gate 3):</b> Audits phoneme purity and cross-speaker consonant discrimination. Kyutai Mimi L1 scores 0.7088 PNMI yet fails ABX (45.70% error, near random chance) and ARI (0.0299) because its coarse 12.5 Hz (80 ms) frames smear across adjacent consonants—showing why 50 Hz resolution is required. Phase 2B lowered Across-Speaker ABX error from 23.10% to 20.85% (ΔABX = +0.10 percentage points).", styles["Bullet"]),
         Paragraph(f"• <b>Codebook Health, Bitrate, and Mean Segment Duration (Gate 4):</b> Guards against dead clusters (100% active) and dimensional collapse (effective rank 124.82), while the rise in Normalized Perplexity and deduplicated bitrate ({dedup_best:.1f} bps, {ms_best:.2f} ms/token) directly diagnoses transition flickering.", styles["Bullet"]),
         Paragraph("• <b>WCSR, Word Dedup Similarity, Ownership, and Collisions (Gate 5):</b> Tracks boundary crossing into neighboring phoneme cells (WCSR) and collapses consecutive duplicate IDs per word (e.g., <b>[14, 14, 88, 88] → [14, 88]</b>) to measure normalized edit similarity across strangers saying the same word. Reaching <b>0.5568 Word Dedup Sim</b> (highest tested), <b>85.0% Unique Phone Ownership</b>, and halving G–K stop collision (0.6740 → 0.3328) confirms stronger cross-speaker word barcodes.", styles["Bullet"]),
     ])
 
-    story.append(Paragraph("High-Signal Diagnostic Figures (Strict 2-Color IEEE Style)", styles["H2"]))
+    story.append(Paragraph("Diagnostic Figures", styles["H2"]))
     fig_heights = {
-        "Figure 1": 2.95 * inch,
-        "Figure 2": 2.05 * inch,
-        "Figure 3": 2.60 * inch,
-        "Figure 4": 3.30 * inch,
+        "Figure 1": 2.90 * inch,
+        "Figure 2": 2.00 * inch,
+        "Figure 3": 2.55 * inch,
+        "Figure 4": 3.25 * inch,
     }
-    for lbl, fig_p, cap in SELECTED_IEEE_FIGURES:
+    for lbl, fig_p, cap in ORIGINAL_FIGURES:
         story.append(_figure_block(lbl, fig_p, cap, max_w=usable_w, max_h=fig_heights[lbl], styles=styles))
 
     # SECTION 5
@@ -620,7 +637,7 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
     ]))
     story.append(KeepTogether([
         Paragraph("Phase 4 — Hard 5-Gate Freeze Audit Before Stage 2", styles["H2"]),
-        Paragraph("1. <b>Zero Cluster Overlap:</b> 0% multi-cluster assignment (C<sub>i</sub> ∩ C<sub>j</sub> = ∅) with strong top-1 minus top-2 margins.<br/>"
+        Paragraph(f"1. <b>Zero Cluster Overlap:</b> 0% multi-cluster assignment (C<sub>i</sub> ∩ C<sub>j</sub> = {EMPTY_SET_MARKUP}) with strong top-1 minus top-2 margins.<br/>"
                   "2. <b>Speaker Erasure:</b> MLP speaker probe reduced toward 16.10% while keeping Verification EER ≥ 47–48%.<br/>"
                   "3. <b>Phonetic Purity:</b> PNMI &gt; 0.65 and Across-Speaker ABX error &lt; 20% (beating both frozen baselines and Phase 2B).<br/>"
                   "4. <b>Codebook and Bitrate Discipline:</b> Active utilization ≥ 90%, healthy Effective Rank, and deduplicated bitrate &lt; 220 bps.<br/>"
@@ -636,14 +653,14 @@ def build_pdf(out_path: Path = OUTPUT_PDF_PATH) -> Path:
         ),
     ]))
     s2_headers = ["Publication Pillar", "Controlled Stage 2 Experiment", "External Evaluation Metrics", "Target Proof of Success (vs. Frozen HuBERT-L9 K=200)"]
-    s2_rows = [[Paragraph(h, styles["TableHeader"]) for h in s2_headers]]
+    s2_rows = [[Paragraph(s2_headers[0], styles["TableHeaderLeft"])] + [Paragraph(h, styles["TableHeader"]) for h in s2_headers[1:]]]
     for row in [
         ["Case 1 — Content Preservation and Intelligibility", "Resynthesize unseen test utterances and cropped MRT minimal pairs from frozen Phase 4 K = 200 units plus a reference speaker embedding.", "External ASR Word Error Rate (WER), Phoneme Error Rate (PER), and minimal-pair consonant intelligibility (G–K, CH–JH, SH–ZH, F–TH).", "Lower ASR-WER and fewer minimal-pair consonant substitutions at the exact same ~200–382 bps budget."],
         ["Case 3 — Anonymization and Voice Conversion", "Decode z<sub>1:T</sub> either anonymized or conditioned on a different unseen target speaker's embedding.", "External pretrained ECAPA-TDNN Source-Speaker Verification EER (%) and Target-Speaker Cosine Similarity.", "High source-speaker EER (proving original timbre is genuinely absent from waveforms) plus high target match."],
         ["Perceptual Quality and Total Bitrate", "Compare (a) discrete units plus static speaker embedding vs. (b) units plus quantized low-rate F<sub>0</sub>/energy side-channel.", "UTMOS, STOI / PESQ, and Total Transmitted Bitrate (Stage 1 unit bps + side-channel bps).", "Clean trade-off curve quantifying speech intelligibility vs. exact acoustic bit budget for prosody recovery."],
     ]:
         s2_rows.append([Paragraph(c, styles["TableCell"]) for c in row])
-    story.append(_styled_table(s2_rows, [1.48 * inch, 1.92 * inch, 1.72 * inch, 2.22 * inch]))
+    story.append(_booktabs_table(s2_rows, [1.48 * inch, 1.92 * inch, 1.72 * inch, 2.22 * inch]))
 
     doc.build(story, canvasmaker=NumberedCanvas)
     return out_path
