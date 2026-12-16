@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import ast
+import io
 import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
+import soundfile as sf
 import torch
 import torch.nn as nn
 
@@ -19,6 +23,7 @@ sys.path.insert(0, str(ROOT_DIR / "src"))
 from eval_phase2b_checkpoint import evaluate_checkpoint
 from train_phase2b_cloud import (
     SpinDCModel,
+    ensure_librispeech100_splits,
     load_dev_clean_speaker_ids,
     load_lightweight_checkpoint,
     perturb_waveform_voicing_safe,
@@ -216,13 +221,52 @@ def test_5_end_to_end_smoke_and_checkpoint_roundtrip(tmp_path: Path) -> None:
 
 
 def test_6_cloud_notebook_valid_nbformat() -> None:
-    """Assert notebooks/phase2b_cloud_runner.ipynb has 6 valid Python cells in nbformat 4."""
+    """Assert notebooks/phase2b_cloud_runner.ipynb has 6 valid Python cells and live streaming."""
     assert NOTEBOOK_PATH.exists(), f"Missing notebook: {NOTEBOOK_PATH}"
     nb = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
     assert nb["nbformat"] == 4
     code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
     assert len(code_cells) == 6
+    full_src = ""
     for idx, cell in enumerate(code_cells):
         src = "".join(cell["source"])
         ast.parse(src)
         assert len(src.strip()) > 0, f"Empty code cell {idx}"
+        full_src += src + "\n"
+    assert "PYTHONUNBUFFERED" in full_src
+    assert '"-u"' in full_src
+    assert "/tmp/data_ls100" in full_src
+
+
+def test_7_hf_parquet_shard_cap_and_soundfile_decode(tmp_path: Path) -> None:
+    """Verify max_shards cap, soundfile.read(BytesIO) FLAC decode, and 3-way split."""
+    pq_dir = tmp_path / "clean" / "train.100"
+    pq_dir.mkdir(parents=True, exist_ok=True)
+    dev_spks = load_dev_clean_speaker_ids()
+
+    sig = (0.1 * np.sin(2.0 * np.pi * 220.0 * np.arange(16000) / 16000)).astype(np.float32)
+    buf = io.BytesIO()
+    sf.write(buf, sig, 16000, format="FLAC")
+    flac_bytes = buf.getvalue()
+
+    for shard_idx in range(3):
+        rows = []
+        for s_off in range(2):
+            spk = 90000 + shard_idx * 10 + s_off
+            assert str(spk) not in dev_spks
+            rows.append({
+                "id": f"{spk}-1000-0000",
+                "speaker_id": spk,
+                "audio": {"bytes": flac_bytes, "path": f"{spk}-1000-0000.flac"},
+            })
+        table = pa.Table.from_pylist(rows)
+        pq.write_table(table, pq_dir / f"{shard_idx:04d}.parquet")
+
+    train_p, val_p, train_s, val_s = ensure_librispeech100_splits(
+        tmp_path, n_val_speakers=1, seed=42, max_shards=2
+    )
+    assert len(train_s | val_s) == 4
+    assert "90020" not in (train_s | val_s)
+    assert len(train_p) + len(val_p) == 4
+    assert train_s.isdisjoint(val_s)
+    assert (train_s | val_s).isdisjoint(dev_spks)

@@ -14,17 +14,18 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
 import json
 import math
+import os
 import re
-import tarfile
 import time
-import urllib.request
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import soundfile as sf
 import torch
 import torch.nn as nn
@@ -42,7 +43,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT_DIR / "configs" / "phase0_split_manifest.json"
 METADATA_CSV_PATH = ROOT_DIR / "data" / "processed" / "librispeech_dev_clean_metadata.csv"
 LOCAL_HUBERT_DIR = ROOT_DIR / "outputs" / "phase1" / "cache" / "models" / "hubert-base-ls960"
-OPENSLR_100_URL = "https://www.openslr.org/resources/12/train-clean-100.tar.gz"
+HF_LIBRISPEECH_REPO = "openslr/librispeech_asr"
 
 SAMPLE_RATE = 16000
 CROP_SAMPLES = 64000  # 4.0 seconds fixed window at 16 kHz
@@ -198,38 +199,143 @@ class FixedCropSpinDataset(Dataset):
         )
 
 
+def _infer_speaker_id_from_audio_path(path: Path) -> str:
+    """Infer LibriSpeech speaker_id from either <spk>/<chap>/<utt>.flac or flat <spk>-<chap>-<utt>.flac."""
+    stem_parts = path.stem.split("-")
+    if len(stem_parts) >= 3 and stem_parts[0].isdigit():
+        return stem_parts[0]
+    return path.parts[-3]
+
+
+def _unpack_parquet_shards_to_wavs(
+    parquet_paths: list[Path],
+    cache_audio_dir: Path,
+) -> list[tuple[Path, str]]:
+    """Decode embedded FLAC/WAV bytes via soundfile.read(io.BytesIO(...)) into 16 kHz WAVs."""
+    manifest_file = cache_audio_dir / "_unpacked_manifest.json"
+    if manifest_file.exists():
+        cached = json.loads(manifest_file.read_text(encoding="utf-8"))
+        if cached.get("shards") == [p.name for p in parquet_paths]:
+            entries = [(Path(item["path"]), str(item["speaker_id"])) for item in cached["items"]]
+            if entries and all(p.exists() for p, _ in entries[:5]):
+                print(f"[Data] Reusing {len(entries)} unpacked utterances from {cache_audio_dir}", flush=True)
+                return entries
+
+    cache_audio_dir.mkdir(parents=True, exist_ok=True)
+    entries: list[tuple[Path, str]] = []
+    for s_idx, pq_path in enumerate(parquet_paths, start=1):
+        print(f"[Data] Reading & decoding shard {s_idx}/{len(parquet_paths)}: {pq_path.name}", flush=True)
+        pf = pq.ParquetFile(pq_path)
+        for rg_idx in range(pf.num_row_groups):
+            table = pf.read_row_group(rg_idx, columns=["id", "speaker_id", "audio"])
+            for row in table.to_pylist():
+                utt_id = str(row["id"])
+                spk_id = str(row["speaker_id"])
+                audio_bytes = (row.get("audio") or {}).get("bytes")
+                if not audio_bytes:
+                    continue
+                samples, sr = sf.read(io.BytesIO(audio_bytes), dtype="float32", always_2d=False)
+                if samples.ndim == 2:
+                    samples = samples.mean(axis=1)
+                if sr != SAMPLE_RATE:
+                    continue
+                out_wav = cache_audio_dir / spk_id / f"{utt_id}.wav"
+                if not out_wav.exists():
+                    out_wav.parent.mkdir(parents=True, exist_ok=True)
+                    sf.write(out_wav, samples, sr, subtype="PCM_16")
+                entries.append((out_wav, spk_id))
+
+    manifest_file.write_text(
+        json.dumps(
+            {
+                "shards": [p.name for p in parquet_paths],
+                "items": [{"path": str(p), "speaker_id": s} for p, s in entries],
+            }
+        ),
+        encoding="utf-8",
+    )
+    print(f"[Data] Unpacked {len(entries)} utterances into {cache_audio_dir}", flush=True)
+    return entries
+
+
 def ensure_librispeech100_splits(
     data_root: Path,
     n_val_speakers: int = 15,
     seed: int = SEED,
+    max_shards: int = 0,
 ) -> tuple[list[Path], list[Path], set[str], set[str]]:
-    """Load/download LibriSpeech train-clean-100 and split into 3-way disjoint train/val."""
-    ls_dir = data_root / "LibriSpeech" / "train-clean-100"
-    if not ls_dir.exists() or not any(ls_dir.rglob("*.flac")):
-        data_root.mkdir(parents=True, exist_ok=True)
-        tar_path = data_root / "train-clean-100.tar.gz"
-        if not tar_path.exists():
-            print(f"Downloading {OPENSLR_100_URL} -> {tar_path} ...", flush=True)
-            urllib.request.urlretrieve(OPENSLR_100_URL, tar_path)
-        print(f"Extracting {tar_path} -> {data_root} ...", flush=True)
-        with tarfile.open(tar_path, "r:gz") as tf:
-            tf.extractall(path=data_root)
+    """Load local/Kaggle train-clean-100 audio or fetch HF openslr/librispeech_asr parquet shards."""
+    data_root = Path(data_root)
 
-    flacs = sorted(ls_dir.rglob("*.flac"))
-    if not flacs:
-        raise FileNotFoundError(f"No .flac files found under {ls_dir}")
+    # 1. Check pre-mounted local / Kaggle input directory for existing .flac/.wav files
+    audio_files: list[Path] = []
+    if data_root.exists():
+        extracted_cache = data_root / "hf_unpacked_wavs"
+        search_root = data_root / "LibriSpeech" / "train-clean-100"
+        if search_root.exists():
+            audio_files = sorted(list(search_root.rglob("*.flac")) + list(search_root.rglob("*.wav")))
+        elif not extracted_cache.exists():
+            audio_files = sorted(list(data_root.rglob("*.flac")) + list(data_root.rglob("*.wav")))
 
-    speakers = sorted({p.parts[-3] for p in flacs})
+    if audio_files:
+        print(f"[Data] Found {len(audio_files)} local audio files under {data_root} (0 download)", flush=True)
+        entries = [(p, _infer_speaker_id_from_audio_path(p)) for p in audio_files]
+    else:
+        # 2. Check existing local parquet shards or download from openslr/librispeech_asr
+        local_parquets = sorted((data_root / "clean" / "train.100").glob("*.parquet"))
+        if not local_parquets and data_root.exists():
+            local_parquets = sorted(data_root.rglob("*.parquet"))
+        if local_parquets:
+            if max_shards > 0:
+                local_parquets = local_parquets[:max_shards]
+            parquet_paths = local_parquets
+            print(f"[Data] Using {len(parquet_paths)} cached parquet shard(s) under {data_root}", flush=True)
+        else:
+            from huggingface_hub import hf_hub_download, list_repo_files
+
+            print(f"[Data] Listing clean/train.100 shards in HF {HF_LIBRISPEECH_REPO} ...", flush=True)
+            all_shards = sorted(
+                f
+                for f in list_repo_files(HF_LIBRISPEECH_REPO, repo_type="dataset")
+                if f.startswith("clean/train.100/") and f.endswith(".parquet")
+            )
+            if not all_shards:
+                raise FileNotFoundError(f"No clean/train.100/*.parquet shards found in {HF_LIBRISPEECH_REPO}")
+            target_shards = all_shards[:max_shards] if max_shards > 0 else all_shards
+            data_root.mkdir(parents=True, exist_ok=True)
+            parquet_paths = []
+            for idx, shard_name in enumerate(target_shards, start=1):
+                print(f"[Data] Downloading HF shard {idx}/{len(target_shards)}: {shard_name}", flush=True)
+                local_p = hf_hub_download(
+                    repo_id=HF_LIBRISPEECH_REPO,
+                    filename=shard_name,
+                    repo_type="dataset",
+                    local_dir=str(data_root),
+                )
+                parquet_paths.append(Path(local_p))
+
+        entries = _unpack_parquet_shards_to_wavs(parquet_paths, data_root / "hf_unpacked_wavs")
+
+    if not entries:
+        raise FileNotFoundError(f"No usable LibriSpeech train-clean-100 utterances found in {data_root}")
+
+    speakers = sorted({spk for _, spk in entries})
+    val_count = n_val_speakers if len(speakers) >= (n_val_speakers + 5) else max(1, len(speakers) // 4)
     rng = np.random.default_rng(seed)
     perm = rng.permutation(len(speakers))
-    val_spks = {speakers[int(i)] for i in perm[:n_val_speakers]}
-    train_spks = {speakers[int(i)] for i in perm[n_val_speakers:]}
+    val_spks = {speakers[int(i)] for i in perm[:val_count]}
+    train_spks = {speakers[int(i)] for i in perm[val_count:]}
 
     dev_clean_spks = load_dev_clean_speaker_ids()
     assert_three_way_speaker_disjoint(train_spks, val_spks, dev_clean_spks)
 
-    train_paths = [p for p in flacs if p.parts[-3] in train_spks]
-    val_paths = [p for p in flacs if p.parts[-3] in val_spks]
+    train_paths = [p for p, spk in entries if spk in train_spks]
+    val_paths = [p for p, spk in entries if spk in val_spks]
+    print(
+        f"[Data] 3-way disjoint split verified: {len(train_spks)} train spks ({len(train_paths)} utts), "
+        f"{len(val_spks)} val spks ({len(val_paths)} utts), 0 overlap with {len(dev_clean_spks)} dev-clean spks",
+        flush=True,
+    )
     return train_paths, val_paths, train_spks, val_spks
 
 
@@ -521,8 +627,15 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
     if args.data_mode == "librispeech100":
+        effective_max_shards = int(getattr(args, "max_shards", 0))
+        if args.smoke_test and effective_max_shards == 0:
+            effective_max_shards = 2
+            print("[Data] Smoke test active: defaulting --max-shards to 2 (< 900 MB)", flush=True)
         train_paths, val_paths, train_spks, val_spks = ensure_librispeech100_splits(
-            Path(args.data_root), n_val_speakers=15, seed=SEED
+            Path(args.data_root),
+            n_val_speakers=15,
+            seed=SEED,
+            max_shards=effective_max_shards,
         )
     elif args.data_mode == "local_view_b":
         train_paths, val_paths, train_spks, val_spks = load_local_view_b_splits(seed=SEED)
@@ -701,7 +814,8 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         history.append(step_stat)
         recent_train_losses.append(step_stat["loss_total"])
 
-        if step % max(1, min(50, args.max_steps)) == 0 or step == args.max_steps:
+        log_every = 10 if args.smoke_test else 50
+        if step == 1 or step % log_every == 0 or step == args.max_steps:
             elapsed = time.perf_counter() - t0
             print(
                 f"[Phase2B {device}] step={step}/{args.max_steps} | "
@@ -801,6 +915,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Phase 2B Safeguarded Cloud DC-Spin Trainer")
     p.add_argument("--data-mode", choices=["librispeech100", "local_view_b"], default="local_view_b")
     p.add_argument("--data-root", type=str, default=str(ROOT_DIR / "data" / "raw" / "librispeech100"))
+    p.add_argument("--max-shards", type=int, default=0, help="0 = all shards (auto-defaults to 2 in --smoke-test)")
     p.add_argument("--output-dir", type=str, default=str(ROOT_DIR / "outputs" / "phase2b"))
     p.add_argument("--k", type=int, default=200)
     p.add_argument("--aux-k", type=int, default=2048)
