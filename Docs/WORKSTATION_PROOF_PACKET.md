@@ -38,3 +38,29 @@
 - On this laptop's Intel Arc 130T (`batch_size=4`), throughput was `5.967 s/step` (`~603 steps/hour`).
 - On a college HP workstation Ada-generation GPU (e.g., RTX 4000/4500/5000 Ada or RTX 4070–4090 with `bf16`/`fp16` Tensor Cores and `batch_size=32–64`), batched HuBERT forward/backward yields an estimated **10–20× speedup**, enabling full 10k–20k step runs across VCTK (~44 hours, 108 speakers) + MRT rhyming minimal pairs within **1–2 hours**.
 - **Go / No-Go Gate for Phase 3:** Proceed to full VCTK + MRT parallel training once raw MRT WAVs are staged in `data/raw/mrt/` and MFA/VCTK ingestion runs on the workstation.
+
+## 5. Gate 5: High-D Phonetic Disjointness, Repetition Stability & Ownership
+
+| Model | WCSR % | Macro WCSR % | Mean Coll. | Max Coll. | Cross-Spk Sil | Within Mode | Across Mode | Ph Dedup Sim | Word Dedup Sim | Unique Own % | Exclusivity |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Oracle Phoneme Floor | 0.00 | 0.00 | 0.0000 | 0.0000 | — | 1.0000 | 1.0000 | 1.0000 | 0.9858 | 100.0 | 1.0000 |
+| EnCodec 24 kHz RVQ-1 | 79.66 | 89.33 | 0.3760 | 0.8680 | — | 0.2117 | 0.1288 | 0.0370 | 0.0525 | 12.5 | 0.1346 |
+| Kyutai Mimi L1 | 38.12 | 41.80 | 0.0457 | 0.3260 | — | 0.1554 | 0.1180 | 0.0515 | 0.2934 | 100.0 | 0.7220 |
+| HuBERT-base L9 k-means (K=100) | 50.77 | 63.66 | 0.1467 | 0.6839 | 0.0273 | 0.4641 | 0.4311 | 0.2682 | 0.5209 | 65.0 | 0.4733 |
+| HuBERT-base L9 k-means (K=200) | 41.17 | 51.02 | 0.1041 | 0.6787 | 0.0273 | 0.3958 | 0.3754 | 0.2153 | 0.5070 | 77.5 | 0.6546 |
+| HuBERT-base L9 k-means (K=500) | 34.80 | 41.58 | 0.0701 | 0.5888 | 0.0273 | 0.2877 | 0.2561 | 0.1396 | 0.4735 | 95.0 | 0.8026 |
+| WavLM-base+ L11 k-means (K=100) | 50.48 | 61.49 | 0.1449 | 0.8101 | 0.0248 | 0.4546 | 0.4379 | 0.2590 | 0.5324 | 65.0 | 0.5078 |
+| WavLM-base+ L11 k-means (K=200) | 41.55 | 50.24 | 0.1045 | 0.6815 | 0.0248 | 0.3696 | 0.3420 | 0.2103 | 0.5255 | 82.5 | 0.6900 |
+| WavLM-base+ L11 k-means (K=500) | 34.56 | 41.65 | 0.0697 | 0.6304 | 0.0248 | 0.2822 | 0.2460 | 0.1334 | 0.4777 | 100.0 | 0.8282 |
+| Phase 2A Spin Pilot (K=200) | 42.07 | 53.47 | 0.0957 | 0.6740 | 0.0211 | 0.3497 | 0.3262 | 0.2491 | 0.5430 | 80.0 | 0.6471 |
+
+### Phase 2A Spin Pilot (`K=200`) vs. Frozen HuBERT-L9 (`K=200`) — Gate 5 Deltas & Worst Collisions
+
+- **Wrong-Cell Shift Rate (Overall / Macro):** `42.07% / 53.47%` vs. `41.17% / 51.02%` (**+0.90 pp / +2.45 pp**)
+- **Inter-Phoneme Collision (Mean / Max):** `0.0957 / 0.6740` vs. `0.1041 / 0.6787` (**-0.0084 / -0.0047**)
+- **Cross-Speaker Phonetic Silhouette:** `0.0211` vs. `0.0273` (**-0.0062**)
+- **Within / Across Mode Agreement:** `0.3497 / 0.3262` vs. `0.3958 / 0.3754` (**-0.0461 / -0.0492**)
+- **Phoneme / Repeated-Word Dedup Edit Similarity (`2116` words):** `0.2491 / 0.5430` vs. `0.2153 / 0.5070` (**+0.0338 / +0.0360**)
+- **Unique Dominant Phone Ownership / Exclusivity:** `80.0% / 0.6471` vs. `77.5% / 0.6546` (**+2.5 pp / -0.0075**)
+- **Top-3 Worst Colliding Phoneme Pairs (Frozen HuBERT-L9 K=200):** `CH–JH` (0.6787), `SH–ZH` (0.6696), `ER–R` (0.5681)
+- **Top-3 Worst Colliding Phoneme Pairs (Phase 2A Spin Pilot K=200):** `G–K` (0.6740), `CH–JH` (0.6324), `SH–ZH` (0.6085)

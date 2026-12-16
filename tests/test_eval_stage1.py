@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from eval_stage1 import (
     evaluate_gate1_zero_overlap,
     evaluate_gate4_codebook_health,
+    evaluate_gate5_disjointness_and_stability,
+    evaluate_rhyme_disjointness,
     evaluate_stage1,
 )
 
@@ -216,3 +218,139 @@ def test_gate1_rejects_overlap_and_computes_posteriors() -> None:
     assert g1["zero_overlap_verified"] is True
     assert g1["mean_posterior_entropy_bits"] > 0.0
     assert g1["mean_top1_top2_margin"] == pytest.approx(0.6, abs=1e-6)
+
+
+def test_gate5_oracle_phoneme_tokens() -> None:
+    """Oracle tokens yield 0 WCSR, 0 collision, 1.0 stability & ownership, and high silhouette."""
+    phone_seqs, speaker_ids = _make_synthetic_corpus(
+        n_speakers=5, utts_per_speaker=10, n_phones=6, frames_per_utt=40, seed=42
+    )
+    cluster_seqs = [seq.copy() for seq in phone_seqs]
+    # Orthogonal continuous embeddings per phoneme (perfect cross-speaker phonetic silhouette = 1.0)
+    eye = np.eye(6, dtype=np.float32)
+    embs = [eye[seq] for seq in phone_seqs]
+
+    report = evaluate_stage1(
+        cluster_sequences=cluster_seqs,
+        phone_sequences=phone_seqs,
+        speaker_ids=speaker_ids,
+        num_clusters=6,
+        frame_embeddings=embs,
+        seed=42,
+    )
+    g5 = report["gate5_phonetic_disjointness_and_stability"]
+    assert g5["wrong_cell_shift_rate_overall"] == pytest.approx(0.0, abs=1e-6)
+    assert g5["wrong_cell_shift_rate_macro"] == pytest.approx(0.0, abs=1e-6)
+    assert g5["mean_inter_phoneme_collision"] == pytest.approx(0.0, abs=1e-6)
+    assert g5["max_inter_phoneme_collision"] == pytest.approx(0.0, abs=1e-6)
+    assert g5["cross_speaker_phonetic_silhouette"] == pytest.approx(1.0, abs=1e-5)
+    assert g5["within_speaker_phone_mode_agreement"] == pytest.approx(1.0, abs=1e-6)
+    assert g5["across_speaker_phone_mode_agreement"] == pytest.approx(1.0, abs=1e-6)
+    assert g5["phone_segment_dedup_edit_similarity"] == pytest.approx(1.0, abs=1e-6)
+    assert g5["unique_dominant_phone_ownership_rate"] == pytest.approx(1.0, abs=1e-6)
+    assert g5["mean_dominant_cluster_exclusivity"] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_gate5_speaker_shifted_confused_tokens() -> None:
+    """Shifting half of Speaker B's P1 frames into P2 triggers WCSR > 0 and (P1, P2) collision."""
+    # 4 speakers, 4 utterances each, clean segments of P1, P2, P3
+    phone_seqs: list[list[str]] = []
+    cluster_seqs: list[list[int]] = []
+    speaker_ids: list[str] = []
+    p_map = {"P1": 0, "P2": 1, "P3": 2}
+
+    for spk in ("spk_A", "spk_B", "spk_C", "spk_D"):
+        for _ in range(4):
+            p_seq = ["P1"] * 8 + ["P2"] * 8 + ["P3"] * 8
+            if spk == "spk_B":
+                # Half of Speaker B's P1 frames shift into P2's cluster (1)
+                c_seq = [0] * 4 + [1] * 4 + [1] * 8 + [2] * 8
+            else:
+                c_seq = [p_map[p] for p in p_seq]
+            phone_seqs.append(p_seq)
+            cluster_seqs.append(c_seq)
+            speaker_ids.append(spk)
+
+    g5 = evaluate_gate5_disjointness_and_stability(
+        cluster_sequences=cluster_seqs,
+        phone_sequences=phone_seqs,
+        speaker_ids=speaker_ids,
+        num_clusters=3,
+        seed=42,
+        n_probe_splits=4,
+    )
+    assert g5["wrong_cell_shift_rate_overall"] > 0.0
+    assert g5["max_inter_phoneme_collision"] > 0.0
+    pair_sets = [{d["phone_a"], d["phone_b"]} for d in g5["worst_colliding_phone_pairs"]]
+    assert {"P1", "P2"} in pair_sets
+
+
+def test_gate5_flickering_vs_stable_sequences() -> None:
+    """Alternating cluster flicker scores strictly lower on dedup edit similarity than stable seqs."""
+    phone_seqs = [["P1"] * 10 + ["P2"] * 10 for _ in range(8)]
+    speaker_ids = ["spk_A"] * 4 + ["spk_B"] * 4
+
+    stable_clusters = [[0] * 10 + [1] * 10 for _ in range(8)]
+    flicker_clusters = [
+        ([0, 2, 0, 2, 0, 2, 0, 2, 0, 2] + [1, 3, 1, 3, 1, 3, 1, 3, 1, 3])
+        if i % 2 == 0
+        else [0] * 10 + [1] * 10
+        for i in range(8)
+    ]
+
+    g5_stable = evaluate_gate5_disjointness_and_stability(
+        cluster_sequences=stable_clusters,
+        phone_sequences=phone_seqs,
+        speaker_ids=speaker_ids,
+        num_clusters=4,
+        seed=42,
+        n_probe_splits=2,
+    )
+    g5_flicker = evaluate_gate5_disjointness_and_stability(
+        cluster_sequences=flicker_clusters,
+        phone_sequences=phone_seqs,
+        speaker_ids=speaker_ids,
+        num_clusters=4,
+        seed=42,
+        n_probe_splits=2,
+    )
+    assert g5_stable["phone_segment_dedup_edit_similarity"] == pytest.approx(1.0, abs=1e-6)
+    assert g5_flicker["phone_segment_dedup_edit_similarity"] < g5_stable["phone_segment_dedup_edit_similarity"]
+
+
+def test_gate5_mrt_rhyme_disjointness() -> None:
+    """Verify ideal rhyme-disjoint vs speaker-collapsed minimal-pair onset collisions."""
+    # 2 rhyme groups ("_at": cat/hat, "_ick": brick/trick) x 2 speakers
+    rhyme_groups = ["_at", "_at", "_at", "_at", "_ick", "_ick", "_ick", "_ick"]
+    words = ["cat", "hat", "cat", "hat", "brick", "trick", "brick", "trick"]
+    speakers = ["S1", "S1", "S2", "S2", "S1", "S1", "S2", "S2"]
+
+    # Ideal: unique cluster per rhyme group (10, 11) and unique cluster per onset phoneme (0,1,2,3)
+    ideal_onsets = [[0, 0], [1, 1], [0, 0], [1, 1], [2, 2], [3, 3], [2, 2], [3, 3]]
+    ideal_rhymes = [[10, 10, 10], [10, 10, 10], [10, 10, 10], [10, 10, 10], [11, 11, 11], [11, 11, 11], [11, 11, 11], [11, 11, 11]]
+
+    ideal = evaluate_rhyme_disjointness(
+        onset_cluster_sequences=ideal_onsets,
+        rhyme_cluster_sequences=ideal_rhymes,
+        rhyme_group_ids=rhyme_groups,
+        word_ids=words,
+        speaker_ids=speakers,
+        num_clusters=12,
+    )
+    assert ideal["unique_rhyme_group_ownership_rate"] == pytest.approx(1.0, abs=1e-6)
+    assert ideal["shared_rhyme_across_speaker_agreement"] == pytest.approx(1.0, abs=1e-6)
+    assert ideal["contrasting_onset_same_speaker_disjointness"] == pytest.approx(1.0, abs=1e-6)
+    assert ideal["rhyme_group_ami"] == pytest.approx(1.0, abs=1e-6)
+    assert ideal["rhyme_group_ari"] == pytest.approx(1.0, abs=1e-6)
+
+    # Speaker-collapsed onsets: S1 collapses all onsets to cluster 0, S2 collapses all to cluster 1
+    collapsed_onsets = [[0, 0], [0, 0], [1, 1], [1, 1], [0, 0], [0, 0], [1, 1], [1, 1]]
+    collapsed = evaluate_rhyme_disjointness(
+        onset_cluster_sequences=collapsed_onsets,
+        rhyme_cluster_sequences=ideal_rhymes,
+        rhyme_group_ids=rhyme_groups,
+        word_ids=words,
+        speaker_ids=speakers,
+        num_clusters=12,
+    )
+    assert collapsed["contrasting_onset_same_speaker_disjointness"] == pytest.approx(0.0, abs=1e-6)

@@ -1,0 +1,419 @@
+{
+  "eval_split": "View B unseen_test (24 speakers, 1,584 utterances)",
+  "total_runtime_sec": 90.52,
+  "models": [
+    {
+      "model": "Oracle Phoneme Floor",
+      "k": 41,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 3.15,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.0,
+        "wrong_cell_shift_rate_macro": 0.0,
+        "mean_inter_phoneme_collision": 0.0,
+        "max_inter_phoneme_collision": 0.0,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "AA",
+            "phone_b": "AE",
+            "overlap": 0.0
+          },
+          {
+            "phone_a": "AA",
+            "phone_b": "AH",
+            "overlap": 0.0
+          },
+          {
+            "phone_a": "AA",
+            "phone_b": "AO",
+            "overlap": 0.0
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": null,
+        "within_speaker_phone_mode_agreement": 1.0,
+        "across_speaker_phone_mode_agreement": 1.0,
+        "phone_segment_dedup_edit_similarity": 1.0,
+        "across_speaker_word_dedup_edit_similarity": 0.985794246031746,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 1.0,
+        "mean_dominant_cluster_exclusivity": 1.0
+      }
+    },
+    {
+      "model": "EnCodec 24 kHz RVQ-1",
+      "k": 1024,
+      "frame_rate_hz": 75.0,
+      "runtime_sec": 4.85,
+      "gate5": {
+        "n_speech_frames": 727016,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.7966069522541457,
+        "wrong_cell_shift_rate_macro": 0.8932795701272427,
+        "mean_inter_phoneme_collision": 0.37601076766755165,
+        "max_inter_phoneme_collision": 0.8680224271277297,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "M",
+            "phone_b": "N",
+            "overlap": 0.868
+          },
+          {
+            "phone_a": "ER",
+            "phone_b": "R",
+            "overlap": 0.8559
+          },
+          {
+            "phone_a": "N",
+            "phone_b": "NG",
+            "overlap": 0.8506
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": null,
+        "within_speaker_phone_mode_agreement": 0.211699768902233,
+        "across_speaker_phone_mode_agreement": 0.12875859071587353,
+        "phone_segment_dedup_edit_similarity": 0.03701886928369393,
+        "across_speaker_word_dedup_edit_similarity": 0.052499254282645465,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.125,
+        "mean_dominant_cluster_exclusivity": 0.1346316437779043
+      }
+    },
+    {
+      "model": "Kyutai Mimi L1",
+      "k": 2048,
+      "frame_rate_hz": 12.5,
+      "runtime_sec": 2.43,
+      "gate5": {
+        "n_speech_frames": 121395,
+        "n_speech_segments": 93443,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.38119362411960955,
+        "wrong_cell_shift_rate_macro": 0.4179568071016847,
+        "mean_inter_phoneme_collision": 0.045744502616974776,
+        "max_inter_phoneme_collision": 0.32598294154358226,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "SH",
+            "phone_b": "ZH",
+            "overlap": 0.326
+          },
+          {
+            "phone_a": "ER",
+            "phone_b": "R",
+            "overlap": 0.3217
+          },
+          {
+            "phone_a": "AA",
+            "phone_b": "AO",
+            "overlap": 0.3199
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": null,
+        "within_speaker_phone_mode_agreement": 0.1553812884959103,
+        "across_speaker_phone_mode_agreement": 0.11797537650549969,
+        "phone_segment_dedup_edit_similarity": 0.051473217468805704,
+        "across_speaker_word_dedup_edit_similarity": 0.2933902056277057,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 1.0,
+        "mean_dominant_cluster_exclusivity": 0.7220065638309514
+      }
+    },
+    {
+      "model": "HuBERT-base L9 k-means (K=100)",
+      "k": 100,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 24.07,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.5077138936747516,
+        "wrong_cell_shift_rate_macro": 0.6365532709060697,
+        "mean_inter_phoneme_collision": 0.14672177466310238,
+        "max_inter_phoneme_collision": 0.6838701616061669,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.6839
+          },
+          {
+            "phone_a": "ER",
+            "phone_b": "R",
+            "overlap": 0.6339
+          },
+          {
+            "phone_a": "CH",
+            "phone_b": "SH",
+            "overlap": 0.633
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.027297506445515714,
+        "within_speaker_phone_mode_agreement": 0.4641245034050113,
+        "across_speaker_phone_mode_agreement": 0.4311444556588076,
+        "phone_segment_dedup_edit_similarity": 0.26824851807575656,
+        "across_speaker_word_dedup_edit_similarity": 0.5209053207507169,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.65,
+        "mean_dominant_cluster_exclusivity": 0.47329679778403355
+      }
+    },
+    {
+      "model": "HuBERT-base L9 k-means (K=200)",
+      "k": 200,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 3.18,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.41172817216725643,
+        "wrong_cell_shift_rate_macro": 0.5102086376024498,
+        "mean_inter_phoneme_collision": 0.10409359167978978,
+        "max_inter_phoneme_collision": 0.6787380852894913,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.6787
+          },
+          {
+            "phone_a": "SH",
+            "phone_b": "ZH",
+            "overlap": 0.6696
+          },
+          {
+            "phone_a": "ER",
+            "phone_b": "R",
+            "overlap": 0.5681
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.027297506445515714,
+        "within_speaker_phone_mode_agreement": 0.3957501190214545,
+        "across_speaker_phone_mode_agreement": 0.3754391366857765,
+        "phone_segment_dedup_edit_similarity": 0.21534201336337613,
+        "across_speaker_word_dedup_edit_similarity": 0.5069613799855083,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.775,
+        "mean_dominant_cluster_exclusivity": 0.6546083269818367
+      }
+    },
+    {
+      "model": "HuBERT-base L9 k-means (K=500)",
+      "k": 500,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 3.56,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.34802174787731227,
+        "wrong_cell_shift_rate_macro": 0.41579316737895855,
+        "mean_inter_phoneme_collision": 0.07006986062583365,
+        "max_inter_phoneme_collision": 0.5887767134347617,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.5888
+          },
+          {
+            "phone_a": "G",
+            "phone_b": "K",
+            "overlap": 0.4598
+          },
+          {
+            "phone_a": "AA",
+            "phone_b": "AO",
+            "overlap": 0.4205
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.027297506445515714,
+        "within_speaker_phone_mode_agreement": 0.2877316194341615,
+        "across_speaker_phone_mode_agreement": 0.25606380351816205,
+        "phone_segment_dedup_edit_similarity": 0.1395671489681782,
+        "across_speaker_word_dedup_edit_similarity": 0.4734859718279313,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.95,
+        "mean_dominant_cluster_exclusivity": 0.8025754349960282
+      }
+    },
+    {
+      "model": "WavLM-base+ L11 k-means (K=100)",
+      "k": 100,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 23.6,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.5048293080502223,
+        "wrong_cell_shift_rate_macro": 0.6149092258159412,
+        "mean_inter_phoneme_collision": 0.1449314956014816,
+        "max_inter_phoneme_collision": 0.8101175150622184,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "K",
+            "phone_b": "P",
+            "overlap": 0.8101
+          },
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.6699
+          },
+          {
+            "phone_a": "B",
+            "phone_b": "G",
+            "overlap": 0.6669
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.02475286271543601,
+        "within_speaker_phone_mode_agreement": 0.45460012093287816,
+        "across_speaker_phone_mode_agreement": 0.43792853898369427,
+        "phone_segment_dedup_edit_similarity": 0.25896653794352226,
+        "across_speaker_word_dedup_edit_similarity": 0.5324430852738967,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.65,
+        "mean_dominant_cluster_exclusivity": 0.5078039326485065
+      }
+    },
+    {
+      "model": "WavLM-base+ L11 k-means (K=200)",
+      "k": 200,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 3.15,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.4154793714987259,
+        "wrong_cell_shift_rate_macro": 0.5023771067612709,
+        "mean_inter_phoneme_collision": 0.10453928314022413,
+        "max_inter_phoneme_collision": 0.6814615039978884,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "K",
+            "phone_b": "P",
+            "overlap": 0.6815
+          },
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.678
+          },
+          {
+            "phone_a": "SH",
+            "phone_b": "ZH",
+            "overlap": 0.5396
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.02475286271543601,
+        "within_speaker_phone_mode_agreement": 0.369634852195072,
+        "across_speaker_phone_mode_agreement": 0.34196895470633415,
+        "phone_segment_dedup_edit_similarity": 0.21025990387048163,
+        "across_speaker_word_dedup_edit_similarity": 0.5255468971023229,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.825,
+        "mean_dominant_cluster_exclusivity": 0.6899954860122751
+      }
+    },
+    {
+      "model": "WavLM-base+ L11 k-means (K=500)",
+      "k": 500,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 3.46,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.34557459583819083,
+        "wrong_cell_shift_rate_macro": 0.4164977036654416,
+        "mean_inter_phoneme_collision": 0.06971469923253121,
+        "max_inter_phoneme_collision": 0.6303654485330558,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.6304
+          },
+          {
+            "phone_a": "G",
+            "phone_b": "K",
+            "overlap": 0.4523
+          },
+          {
+            "phone_a": "SH",
+            "phone_b": "ZH",
+            "overlap": 0.4346
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.02475286271543601,
+        "within_speaker_phone_mode_agreement": 0.2821955986118645,
+        "across_speaker_phone_mode_agreement": 0.24598820726207746,
+        "phone_segment_dedup_edit_similarity": 0.13339174185078917,
+        "across_speaker_word_dedup_edit_similarity": 0.4777332676564345,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 1.0,
+        "mean_dominant_cluster_exclusivity": 0.8281982733687119
+      }
+    },
+    {
+      "model": "Phase 2A Spin Pilot (K=200)",
+      "k": 200,
+      "frame_rate_hz": 50.0,
+      "runtime_sec": 17.6,
+      "gate5": {
+        "n_speech_frames": 484645,
+        "n_speech_segments": 116116,
+        "n_base_phones_evaluated": 40,
+        "wrong_cell_shift_rate_overall": 0.4207450814513716,
+        "wrong_cell_shift_rate_macro": 0.5346900953195394,
+        "mean_inter_phoneme_collision": 0.09567084937747797,
+        "max_inter_phoneme_collision": 0.6739891889818815,
+        "worst_colliding_phone_pairs": [
+          {
+            "phone_a": "G",
+            "phone_b": "K",
+            "overlap": 0.674
+          },
+          {
+            "phone_a": "CH",
+            "phone_b": "JH",
+            "overlap": 0.6324
+          },
+          {
+            "phone_a": "SH",
+            "phone_b": "ZH",
+            "overlap": 0.6085
+          }
+        ],
+        "cross_speaker_phonetic_silhouette": 0.021103901829376555,
+        "within_speaker_phone_mode_agreement": 0.34969882337371816,
+        "across_speaker_phone_mode_agreement": 0.32621994369342505,
+        "phone_segment_dedup_edit_similarity": 0.2491166657321041,
+        "across_speaker_word_dedup_edit_similarity": 0.543010043273136,
+        "n_evaluated_repeated_words": 2116,
+        "unique_dominant_phone_ownership_rate": 0.8,
+        "mean_dominant_cluster_exclusivity": 0.6471215102258281
+      }
+    }
+  ],
+  "spin_vs_hubert_k200_deltas": {
+    "wcsr_overall_delta": 0.009017,
+    "wcsr_macro_delta": 0.024481,
+    "mean_collision_delta": -0.008423,
+    "max_collision_delta": -0.004749,
+    "cross_spk_silhouette_delta": -0.006194,
+    "within_mode_agree_delta": -0.046051,
+    "across_mode_agree_delta": -0.049219,
+    "phone_dedup_edit_sim_delta": 0.033775,
+    "word_dedup_edit_sim_delta": 0.036049,
+    "unique_ownership_delta": 0.025,
+    "exclusivity_delta": -0.007487
+  }
+}
