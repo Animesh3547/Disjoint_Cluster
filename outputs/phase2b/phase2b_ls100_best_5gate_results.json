@@ -1,0 +1,125 @@
+{
+  "run_name": "phase2b_ls100_best",
+  "checkpoint_path": "outputs\\phase2b\\phase2b_best.pt",
+  "checkpoint_step": 5000,
+  "config": {
+    "k": 200,
+    "aux_k": 2048,
+    "proj_dim": 256,
+    "temperature": 0.1,
+    "sinkhorn_eps": 0.08,
+    "sinkhorn_iters": 3,
+    "temporal_weight": 0.1
+  },
+  "device": "xpu",
+  "device_name": "Intel(R) Arc(TM) 130T GPU (8GB)",
+  "smoke_test": false,
+  "runtime_sec": 1044.09,
+  "targeted_voicing_pair_collisions": {
+    "G-K": 0.3328,
+    "CH-JH": 0.6672,
+    "SH-ZH": 0.7556
+  },
+  "stage1_metrics": {
+    "metadata": {
+      "seed": 42,
+      "num_clusters": 200,
+      "frame_rate_hz": 50.0,
+      "n_utterances": 1584
+    },
+    "gate1_zero_overlap": {
+      "zero_overlap_verified": true,
+      "overlap_rate": 0.0,
+      "multi_cluster_frames": 0,
+      "invalid_or_null_frames": 0,
+      "total_frames": 581160,
+      "mean_posterior_entropy_bits": 1.294365540183219,
+      "mean_top1_top2_margin": 0.5927744882434349
+    },
+    "gate2_speaker_erasure": {
+      "n_test_speakers": 24,
+      "n_test_utterances": 1584,
+      "n_probe_cv_splits": 5,
+      "uniform_chance_floor": 0.041666666666666664,
+      "linear_probe_accuracy": 0.4810606060606061,
+      "linear_probe_macro_f1": 0.4844201603555857,
+      "mlp_probe_accuracy": 0.3926767676767677,
+      "mlp_probe_macro_f1": 0.389287023560855,
+      "nonlinear_minus_linear_gap": -0.0883838383838384,
+      "linear_random_control_accuracy": 0.046085858585858584,
+      "mlp_random_control_accuracy": 0.04482323232323232,
+      "linear_selectivity": 0.4349747474747475,
+      "mlp_selectivity": 0.34785353535353536,
+      "verification_eer": 0.48192157219543263,
+      "verification_eer_pct": 48.19215721954326,
+      "conditional_speaker_entropy_bits": 4.54300302752249,
+      "normalized_conditional_speaker_entropy": 0.990848458805919,
+      "speaker_cluster_mutual_info_bits": 0.04188098708089427,
+      "min_active_cluster_frame_count": 496,
+      "median_active_cluster_frame_count": 3046.0,
+      "low_count_clusters_lt_30": 0
+    },
+    "gate3_phonetic_grouping": {
+      "pnmi": 0.6085125124535262,
+      "phone_purity": 0.1308262784775277,
+      "cluster_purity": 0.5822561773005712,
+      "ami": 0.46887080781368023,
+      "ari": 0.07140863433465135,
+      "within_speaker_abx_error": 0.2075,
+      "across_speaker_abx_error": 0.2085,
+      "abx_speaker_drift_gap": 0.0010000000000000009,
+      "abx_within_triplets": 1000,
+      "abx_across_triplets": 1000
+    },
+    "gate4_codebook_health": {
+      "num_clusters": 200,
+      "active_clusters": 200,
+      "active_utilization": 1.0,
+      "active_utilization_pct": 100.0,
+      "perplexity": 195.03076599678974,
+      "normalized_perplexity": 0.9751538299839487,
+      "effective_rank": 124.81739543712344,
+      "effective_rank_ratio": 0.6240869771856172,
+      "frame_rate_hz": 50.0,
+      "raw_bitrate_bps": 382.1928094887362,
+      "deduplicated_bitrate_bps": 296.9570261501967,
+      "dedup_tokens_per_sec": 38.84911212058641,
+      "total_dedup_tokens": 451551,
+      "total_frames": 581160
+    },
+    "gate5_phonetic_disjointness_and_stability": {
+      "n_speech_frames": 484645,
+      "n_speech_segments": 116116,
+      "n_base_phones_evaluated": 40,
+      "wrong_cell_shift_rate_overall": 0.4903403522165709,
+      "wrong_cell_shift_rate_macro": 0.5957442340312229,
+      "mean_inter_phoneme_collision": 0.09997275459193967,
+      "max_inter_phoneme_collision": 0.7672237733132052,
+      "worst_colliding_phone_pairs": [
+        {
+          "phone_a": "F",
+          "phone_b": "TH",
+          "overlap": 0.7672
+        },
+        {
+          "phone_a": "SH",
+          "phone_b": "ZH",
+          "overlap": 0.7556
+        },
+        {
+          "phone_a": "AA",
+          "phone_b": "AO",
+          "overlap": 0.7131
+        }
+      ],
+      "cross_speaker_phonetic_silhouette": 0.009683508479072418,
+      "within_speaker_phone_mode_agreement": 0.3485355417965874,
+      "across_speaker_phone_mode_agreement": 0.3266984915083336,
+      "phone_segment_dedup_edit_similarity": 0.2618077961435514,
+      "across_speaker_word_dedup_edit_similarity": 0.5567656561904423,
+      "n_evaluated_repeated_words": 2116,
+      "unique_dominant_phone_ownership_rate": 0.85,
+      "mean_dominant_cluster_exclusivity": 0.5565264605938525
+    }
+  }
+}

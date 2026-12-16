@@ -10,6 +10,7 @@ Phase 2A Spin Pilot (K=200), and the Oracle Phoneme Floor.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import time
@@ -81,13 +82,13 @@ def evaluate_checkpoint(
     ckpt_meta = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     cfg = ckpt_meta.get("config", {})
     num_clusters = int(cfg.get("k", 200))
-    aux_clusters = int(cfg.get("aux_k", 2048))
     proj_dim = int(cfg.get("proj_dim", 256))
     temperature = float(cfg.get("temperature", 0.1))
 
+    # Discard auxiliary K_aux=2048 head at inference to save VRAM & compute
     model = SpinDCModel(
         num_clusters=num_clusters,
-        aux_clusters=aux_clusters,
+        aux_clusters=0,
         proj_dim=proj_dim,
         temperature=temperature,
     )
@@ -112,10 +113,14 @@ def evaluate_checkpoint(
 
     cluster_seqs: list[np.ndarray] = []
     phone_seqs: list[np.ndarray] = []
-    posteriors_list: list[np.ndarray] = []
     frame_embs: list[np.ndarray] = []
     test_speakers: list[str] = []
     test_utts: list[str] = []
+
+    # Stream Gate 1 posterior entropy & top1-top2 margin in O(1) memory
+    ent_sum = 0.0
+    margin_sum = 0.0
+    total_post_frames = 0
 
     with torch.no_grad():
         for idx, row in enumerate(df_test.itertuples(index=False), start=1):
@@ -123,7 +128,7 @@ def evaluate_checkpoint(
             assert sr == 16000
             inp = torch.from_numpy(_normalize_tensor_wav(wav)).unsqueeze(0).to(device)
             out = model(inp)
-            z_np = out["z"].squeeze(0).cpu().numpy().astype(np.float32)
+            z_np = out["z"].squeeze(0).cpu().numpy().astype(np.float16)
             logits_np = out["logits_main"].squeeze(0).cpu().numpy().astype(np.float64)
 
             ph = phone_by_utt[row.utterance_id]
@@ -136,20 +141,30 @@ def evaluate_checkpoint(
             shifted = logits_np - logits_np.max(axis=-1, keepdims=True)
             exp_l = np.exp(shifted)
             probs = exp_l / exp_l.sum(axis=-1, keepdims=True)
+            p_clip = np.clip(probs, 1e-12, 1.0)
+            p_clip = p_clip / p_clip.sum(axis=1, keepdims=True)
+            ent_sum += float(-np.sum(p_clip * np.log2(p_clip)))
+            if num_clusters >= 2:
+                sorted_p = np.sort(p_clip, axis=1)
+                margin_sum += float(np.sum(sorted_p[:, -1] - sorted_p[:, -2]))
+            else:
+                margin_sum += float(min_len)
+            total_post_frames += min_len
 
             cluster_seqs.append(hard_ids)
             phone_seqs.append(ph)
-            posteriors_list.append(probs)
             frame_embs.append(z_np)
             test_speakers.append(row.speaker_id)
             test_utts.append(row.utterance_id)
             if not smoke_test and (idx % 250 == 0 or idx == len(df_test)):
+                clear_device_cache(device)
                 print(f"[Eval Phase2B] {idx}/{len(df_test)} ({time.perf_counter() - t0:.1f}s)", flush=True)
 
         codebook_mat = F.normalize(model.prototypes.detach().float(), dim=-1).cpu().numpy().astype(np.float64)
 
     del model
     clear_device_cache(device)
+    gc.collect()
 
     word_segs = _load_word_segments_for_utts(cluster_seqs, test_utts, test_speakers)
     n_splits = 2 if smoke_test else 5
@@ -159,7 +174,7 @@ def evaluate_checkpoint(
         speaker_ids=test_speakers,
         num_clusters=num_clusters,
         codebook_centroids=codebook_mat,
-        posteriors=posteriors_list,
+        posteriors=None,
         frame_embeddings=frame_embs,
         word_segments=word_segs,
         silence_label=0,
@@ -169,6 +184,8 @@ def evaluate_checkpoint(
         n_probe_splits=n_splits,
         max_abx_triplets=1000,
     )
+    stage1_report["gate1_zero_overlap"]["mean_posterior_entropy_bits"] = float(ent_sum / max(1, total_post_frames))
+    stage1_report["gate1_zero_overlap"]["mean_top1_top2_margin"] = float(margin_sum / max(1, total_post_frames))
 
     # Targeted voiced/unvoiced minimal-pair collision tracking (G-K, CH-JH, SH-ZH)
     c_flat = np.concatenate(cluster_seqs)

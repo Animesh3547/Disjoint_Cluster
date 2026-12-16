@@ -1,0 +1,145 @@
+{
+  "token_flicker_and_duration": [
+    {
+      "model": "Oracle Phoneme Floor",
+      "k": 41,
+      "dedup_bitrate_bps": 56.76,
+      "dedup_tokens_per_sec": 10.59,
+      "mean_segment_duration_ms": 94.39
+    },
+    {
+      "model": "Frozen HuBERT-L9 (K=200)",
+      "k": 200,
+      "dedup_bitrate_bps": 208.58,
+      "dedup_tokens_per_sec": 27.29,
+      "mean_segment_duration_ms": 36.65
+    },
+    {
+      "model": "Phase 2A Pilot (352 steps)",
+      "k": 200,
+      "dedup_bitrate_bps": 271.85,
+      "dedup_tokens_per_sec": 35.56,
+      "mean_segment_duration_ms": 28.12
+    },
+    {
+      "model": "Phase 2B (step 2500)",
+      "k": 200,
+      "dedup_bitrate_bps": 294.68,
+      "dedup_tokens_per_sec": 38.55,
+      "mean_segment_duration_ms": 25.94
+    },
+    {
+      "model": "Phase 2B Best (step 5000)",
+      "k": 200,
+      "dedup_bitrate_bps": 296.96,
+      "dedup_tokens_per_sec": 38.85,
+      "mean_segment_duration_ms": 25.74
+    }
+  ],
+  "phase2b_best_overall_collision_stats": {
+    "mean_inter_phoneme_collision": 0.1,
+    "max_inter_phoneme_collision": 0.7672,
+    "persisted_top3_worst_pairs": [
+      {
+        "phone_a": "F",
+        "phone_b": "TH",
+        "overlap": 0.7672
+      },
+      {
+        "phone_a": "SH",
+        "phone_b": "ZH",
+        "overlap": 0.7556
+      },
+      {
+        "phone_a": "AA",
+        "phone_b": "AO",
+        "overlap": 0.7131
+      }
+    ],
+    "targeted_voicing_pairs": {
+      "G-K": 0.3328,
+      "CH-JH": 0.6672,
+      "SH-ZH": 0.7556
+    },
+    "note_top5_pairs": "phase2b_ls100_best_5gate_results.json persists top-3 worst pairs (F-TH=0.7672, SH-ZH=0.7556, AA-AO=0.7131) plus targeted pairs (CH-JH=0.6672, G-K=0.3328); all 5 distinct persisted pairs are reported explicitly without re-running 1,584-utt inference."
+  },
+  "articulatory_family_collisions": {
+    "Stops": {
+      "observed_pairs_in_json": [
+        {
+          "pair": "G-K",
+          "overlap": 0.3328
+        }
+      ],
+      "note": "No Stop pair appeared in top-3 worst collisions (all other Stop pairs <= 0.7131).",
+      "hubert_l9_k200_reference": {
+        "mean_intra_family_collision": 0.2795,
+        "max_intra_family_collision": 0.5296,
+        "worst_pair": "K-G"
+      }
+    },
+    "Fricatives": {
+      "observed_pairs_in_json": [
+        {
+          "pair": "F-TH",
+          "overlap": 0.7672
+        },
+        {
+          "pair": "SH-ZH",
+          "overlap": 0.7556
+        }
+      ],
+      "note": "Primary residual bottleneck (voicing & place confusion in fricatives).",
+      "hubert_l9_k200_reference": {
+        "mean_intra_family_collision": 0.1322,
+        "max_intra_family_collision": 0.6696,
+        "worst_pair": "SH-ZH"
+      }
+    },
+    "Affricates": {
+      "observed_pairs_in_json": [
+        {
+          "pair": "CH-JH",
+          "overlap": 0.6672
+        }
+      ],
+      "note": "Voiced/unvoiced affricate pair remains elevated.",
+      "hubert_l9_k200_reference": {
+        "mean_intra_family_collision": 0.6787,
+        "max_intra_family_collision": 0.6787,
+        "worst_pair": "CH-JH"
+      }
+    },
+    "Nasals/Liquids": {
+      "observed_pairs_in_json": [],
+      "note": "Not persisted in phase2b_ls100_best_5gate_results.json (only top-3 + G-K/CH-JH/SH-ZH saved; all pairs <= 0.7131).",
+      "hubert_l9_k200_reference": {
+        "mean_intra_family_collision": 0.0972,
+        "max_intra_family_collision": 0.3121,
+        "worst_pair": "M-N"
+      }
+    },
+    "Vowels": {
+      "observed_pairs_in_json": [
+        {
+          "pair": "AA-AO",
+          "overlap": 0.7131
+        }
+      ],
+      "note": "AA-AO low-back vowel merger ranks #3 overall.",
+      "hubert_l9_k200_reference": {
+        "mean_intra_family_collision": 0.144,
+        "max_intra_family_collision": 0.4701,
+        "worst_pair": "AE-EH"
+      }
+    }
+  },
+  "phase3a_data_readiness": {
+    "mrt_raw_dir": "data/raw/mrt/",
+    "mrt_file_count": 0,
+    "mrt_status": "awaiting_raw_files",
+    "vctk_raw_dir": "data/raw/vctk/",
+    "vctk_file_count": 0,
+    "vctk_status": "awaiting_raw_files"
+  }
+}

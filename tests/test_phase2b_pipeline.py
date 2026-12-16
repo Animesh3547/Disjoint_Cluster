@@ -270,3 +270,30 @@ def test_7_hf_parquet_shard_cap_and_soundfile_decode(tmp_path: Path) -> None:
     assert len(train_p) + len(val_p) == 4
     assert train_s.isdisjoint(val_s)
     assert (train_s | val_s).isdisjoint(dev_spks)
+
+
+def test_8_phase2b_pitch_diagnostics_and_figures_valid() -> None:
+    """Assert phase2b_pitch_diagnostics.json, fig7-fig9, and WORKSTATION_PROOF_PACKET.md exist and are finite."""
+    diag_path = ROOT_DIR / "outputs" / "phase2b" / "phase2b_pitch_diagnostics.json"
+    packet_path = ROOT_DIR / "Docs" / "WORKSTATION_PROOF_PACKET.md"
+    figs = [
+        ROOT_DIR / "outputs" / "phase2b" / "figures" / "fig7_phase2b_training_curves.png",
+        ROOT_DIR / "outputs" / "phase2b" / "figures" / "fig8_phase2b_frontier_progression.png",
+        ROOT_DIR / "outputs" / "phase2b" / "figures" / "fig9_phase2b_before_vs_after_pca_tsne.png",
+    ]
+    assert diag_path.exists(), f"Missing {diag_path}"
+    assert packet_path.exists(), f"Missing {packet_path}"
+    for f in figs:
+        assert f.exists() and f.stat().st_size > 10000, f"Missing or empty figure: {f}"
+
+    diag = json.loads(diag_path.read_text(encoding="utf-8"))
+    for row in diag["token_flicker_and_duration"]:
+        assert np.isfinite(row["dedup_bitrate_bps"])
+        assert np.isfinite(row["dedup_tokens_per_sec"])
+        assert np.isfinite(row["mean_segment_duration_ms"])
+        assert row["mean_segment_duration_ms"] > 0.0
+
+    for fam in ("Stops", "Fricatives", "Affricates", "Nasals/Liquids", "Vowels"):
+        assert fam in diag["articulatory_family_collisions"]
+    assert diag["phase3a_data_readiness"]["mrt_file_count"] >= 0
+    assert diag["phase3a_data_readiness"]["vctk_file_count"] >= 0
