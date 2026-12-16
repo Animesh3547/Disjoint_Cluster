@@ -1,0 +1,13 @@
+{
+  "device": "xpu",
+  "device_name": "Intel(R) Arc(TM) 130T GPU (8GB)",
+  "total_params": 94685568,
+  "trainable_params": 14489600,
+  "trainable_pct": 15.3,
+  "overfit_loss_start": 5.0347,
+  "overfit_loss_end": 0.7719,
+  "overfit_active_utilization": 1.0,
+  "sec_per_step_8utts": 1.745,
+  "peak_device_mb": 1703.67,
+  "reloaded_zero_overlap_verified": true
+}
