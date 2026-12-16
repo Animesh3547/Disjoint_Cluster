@@ -298,23 +298,87 @@ def plot_fig8_frontier_progression() -> Path:
     chance = p1_sb["delta_summary"]["uniform_chance_floor_pct"]
     oracle_mlp = oracle["mlp_probe_pct"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.8), sharey=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 6.6), sharey=True)
+
+    panel_a_offsets = {
+        "EnCodec 24 kHz RVQ-1": (-75, 22),
+        "Kyutai Mimi L1": (-28, 28),
+        "HuBERT (K=100)": (24, -42),
+        "HuBERT (K=500)": (24, 28),
+        "WavLM (K=100)": (-85, -52),
+        "WavLM (K=200)": (14, -44),
+        "WavLM (K=500)": (-10, 38),
+        "Frozen HuBERT-L9 (K=200)": (24, -18),
+        "Phase 2A Pilot (352 steps)": (-52, 38),
+        "Phase 2B (step 2500)": (-120, -48),
+        "Phase 2B Best (step 5000)": (-128, -22),
+    }
+    panel_b_offsets = {
+        "EnCodec 24 kHz RVQ-1": (12, 12),
+        "Kyutai Mimi L1": (58, 24),
+        "HuBERT (K=100)": (130, -48),
+        "HuBERT (K=500)": (105, 6),
+        "WavLM (K=100)": (72, -58),
+        "WavLM (K=200)": (125, -8),
+        "WavLM (K=500)": (58, 56),
+        "Frozen HuBERT-L9 (K=200)": (132, -26),
+        "Phase 2A Pilot (352 steps)": (-8, 70),
+        "Phase 2B (step 2500)": (6, -62),
+        "Phase 2B Best (step 5000)": (22, -32),
+    }
+    leader = dict(arrowstyle="-", color="#94A3B8", lw=0.75, shrinkA=0, shrinkB=4)
 
     for bg in bg_points:
-        ax1.scatter(bg["mlp"], bg["pnmi"], c=BORDER, s=55, zorder=2)
-        ax1.annotate(bg["label"], (bg["mlp"], bg["pnmi"]), xytext=(4, 3), textcoords="offset points", fontsize=7.5, color=SLATE)
-        ax2.scatter(bg["sep"], bg["pnmi"], c=BORDER, s=55, zorder=2)
-        ax2.annotate(bg["label"], (bg["sep"], bg["pnmi"]), xytext=(4, 3), textcoords="offset points", fontsize=7.5, color=SLATE)
+        ax1.scatter(bg["mlp"], bg["pnmi"], c=BORDER, s=55, zorder=2, edgecolors="#64748B", linewidths=0.5)
+        ax1.annotate(
+            bg["label"],
+            (bg["mlp"], bg["pnmi"]),
+            xytext=panel_a_offsets.get(bg["label"], (6, 4)),
+            textcoords="offset points",
+            fontsize=7.6,
+            color=SLATE,
+            arrowprops=leader,
+        )
+        ax2.scatter(bg["sep"], bg["pnmi"], c=BORDER, s=55, zorder=2, edgecolors="#64748B", linewidths=0.5)
+        ax2.annotate(
+            bg["label"],
+            (bg["sep"], bg["pnmi"]),
+            xytext=panel_b_offsets.get(bg["label"], (6, 4)),
+            textcoords="offset points",
+            fontsize=7.6,
+            color=SLATE,
+            arrowprops=leader,
+        )
 
-    ax1.scatter(oracle_mlp, oracle["pnmi"], c=GREEN, marker="*", s=240, zorder=5, label="Oracle Phoneme Floor")
-    ax2.scatter(max(0.0, 1.0 - 2.0 * (oracle["verification_eer_pct"] / 100.0)), oracle["pnmi"], c=GREEN, marker="*", s=240, zorder=5, label="Oracle Phoneme Floor")
+    ax1.scatter(oracle_mlp, oracle["pnmi"], c=GREEN, marker="*", s=250, zorder=5, label="Oracle Phoneme Floor")
+    ax1.annotate("Oracle Phoneme Floor", (oracle_mlp, oracle["pnmi"]), xytext=(10, -3), textcoords="offset points", fontsize=8.3, fontweight="bold", color=GREEN)
+    oracle_sep = max(0.0, 1.0 - 2.0 * (oracle["verification_eer_pct"] / 100.0))
+    ax2.scatter(oracle_sep, oracle["pnmi"], c=GREEN, marker="*", s=250, zorder=5, label="Oracle Phoneme Floor")
+    ax2.annotate("Oracle Phoneme Floor", (oracle_sep, oracle["pnmi"]), xytext=(10, -3), textcoords="offset points", fontsize=8.3, fontweight="bold", color=GREEN)
 
     for i, pt in enumerate(prog):
         ax1.scatter(pt["mlp"], pt["pnmi"], c=pt["color"], marker=pt["marker"], s=pt["size"], zorder=5, edgecolors="white", linewidths=0.8, label=pt["label"])
         ax2.scatter(pt["sep"], pt["pnmi"], c=pt["color"], marker=pt["marker"], s=pt["size"], zorder=5, edgecolors="white", linewidths=0.8, label=pt["label"])
-        dx, dy = (6, -12) if i in (1, 3) else (6, 4)
-        ax1.annotate(pt["label"], (pt["mlp"], pt["pnmi"]), xytext=(dx, dy), textcoords="offset points", fontsize=8.3, fontweight="bold" if i == 3 else "normal", color=CHARCOAL)
-        ax2.annotate(pt["label"], (pt["sep"], pt["pnmi"]), xytext=(dx, dy), textcoords="offset points", fontsize=8.3, fontweight="bold" if i == 3 else "normal", color=CHARCOAL)
+        ax1.annotate(
+            pt["label"],
+            (pt["mlp"], pt["pnmi"]),
+            xytext=panel_a_offsets[pt["label"]],
+            textcoords="offset points",
+            fontsize=8.1,
+            fontweight="bold" if i == 3 else "normal",
+            color=CHARCOAL,
+            arrowprops=dict(arrowstyle="-", color=pt["color"], lw=0.85, shrinkA=0, shrinkB=5),
+        )
+        ax2.annotate(
+            pt["label"],
+            (pt["sep"], pt["pnmi"]),
+            xytext=panel_b_offsets[pt["label"]],
+            textcoords="offset points",
+            fontsize=8.1,
+            fontweight="bold" if i == 3 else "normal",
+            color=CHARCOAL,
+            arrowprops=dict(arrowstyle="-", color=pt["color"], lw=0.85, shrinkA=0, shrinkB=5),
+        )
         if i + 1 < len(prog):
             nxt = prog[i + 1]
             ax1.annotate("", xy=(nxt["mlp"], nxt["pnmi"]), xytext=(pt["mlp"], pt["pnmi"]), arrowprops=dict(arrowstyle="->", color=CHARCOAL, lw=1.7, shrinkA=6, shrinkB=7), zorder=4)
@@ -323,13 +387,12 @@ def plot_fig8_frontier_progression() -> Path:
     ax1.axvspan(0, oracle_mlp + 5.0, ymin=0.68, ymax=1.0, color="#ECFDF5", alpha=0.85, zorder=1)
     ax1.axvline(chance, color=SLATE, linestyle="--", linewidth=1.0, label=f"Uniform Chance ({chance:.2f}%)")
     ax1.axvline(oracle_mlp, color=GREEN, linestyle=":", linewidth=1.2)
-    ax1.set_xlim(0, 105)
-    ax1.set_ylim(0, 1.07)
+    ax1.set_xlim(-2, 105)
+    ax1.set_ylim(0, 1.08)
     ax1.set_xlabel("Unseen-Speaker MLP Probe Accuracy (%)  [Lower = Better]")
     ax1.set_ylabel("Phone-Normalized Mutual Information (PNMI)  [Higher = Better]")
     ax1.set_title("A. Speaker Probe Erasure Trajectory")
     ax1.grid(True, linestyle=":", alpha=0.5)
-    ax1.legend(loc="lower right", fontsize=7.8)
 
     ax2.axvspan(0.0, 0.15, ymin=0.68, ymax=1.0, color="#ECFDF5", alpha=0.85, zorder=1)
     ax2.axvline(0.0, color=SLATE, linestyle="--", linewidth=1.0, label="Complete Erasure (EER = 50%)")
@@ -337,10 +400,16 @@ def plot_fig8_frontier_progression() -> Path:
     ax2.set_xlabel("Verification Separability (1 - 2 × EER)  [0 = Random]")
     ax2.set_title("B. Verification Erasure Trajectory (EER -> 48.19%)")
     ax2.grid(True, linestyle=":", alpha=0.5)
-    ax2.legend(loc="lower right", fontsize=7.8)
+
+    handles1, labels1 = ax1.get_legend_handles_labels()
+    handles2, labels2 = ax2.get_legend_handles_labels()
+    merged = {}
+    for h, lb in list(zip(handles1, labels1)) + list(zip(handles2, labels2)):
+        merged.setdefault(lb, h)
+    fig.legend(merged.values(), merged.keys(), loc="lower center", ncol=4, fontsize=8.2, frameon=True, bbox_to_anchor=(0.5, 0.015))
 
     fig.suptitle("Purity vs. Unseen-Speaker Leakage Progression: Frozen HuBERT-L9 -> Phase 2A -> Phase 2B", fontsize=12.5, fontweight="bold", color=CHARCOAL)
-    fig.tight_layout(rect=[0, 0, 1, 0.94])
+    fig.tight_layout(rect=[0.01, 0.09, 0.99, 0.94])
     out_path = FIG_DIR / "fig8_phase2b_frontier_progression.png"
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
@@ -448,13 +517,13 @@ def plot_fig9_before_vs_after_pca_tsne() -> Path:
     spk_cmap = plt.get_cmap("Dark2")
 
     for row_idx, (proj, lbl) in enumerate([
-        (tsne_hub, "Frozen HuBERT-base L9 (768-D -> PCA-50 -> t-SNE)"),
-        (tsne_p2b, "Phase 2B Best K=200, Step 5000 (256-D -> PCA-50 -> t-SNE)"),
+        (tsne_hub, "Frozen HuBERT-base L9\n(768-D -> PCA-50 -> t-SNE)"),
+        (tsne_p2b, "Phase 2B Best K=200, Step 5000\n(256-D -> PCA-50 -> t-SNE)"),
     ]):
         for p_i, p_id in enumerate(top_phones):
             m = y_ph == p_id
             axes[row_idx, 0].scatter(proj[m, 0], proj[m, 1], s=7, alpha=0.65, color=ph_cmap(p_i), label=vocab[int(p_id)])
-        axes[row_idx, 0].set_title(f"{lbl} — Base Phoneme")
+        axes[row_idx, 0].set_title(f"{lbl} — Base Phoneme", fontsize=10.5, pad=6)
         axes[row_idx, 0].grid(True, linestyle=":", alpha=0.4)
         if row_idx == 0:
             axes[row_idx, 0].legend(loc="best", markerscale=2.2, fontsize=8, ncol=2)
@@ -462,7 +531,7 @@ def plot_fig9_before_vs_after_pca_tsne() -> Path:
         for s_i, s_id in enumerate(top_spks):
             m = y_spk == s_id
             axes[row_idx, 1].scatter(proj[m, 0], proj[m, 1], s=7, alpha=0.65, color=spk_cmap(s_i), label=f"Spk {s_id}")
-        axes[row_idx, 1].set_title(f"{lbl} — Unseen Speaker ID")
+        axes[row_idx, 1].set_title(f"{lbl} — Unseen Speaker ID", fontsize=10.5, pad=6)
         axes[row_idx, 1].grid(True, linestyle=":", alpha=0.4)
         if row_idx == 0:
             axes[row_idx, 1].legend(loc="best", markerscale=2.2, fontsize=8, ncol=2)
@@ -474,7 +543,7 @@ def plot_fig9_before_vs_after_pca_tsne() -> Path:
         fontweight="bold",
         color=CHARCOAL,
     )
-    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.tight_layout(rect=[0.01, 0.01, 0.99, 0.92], w_pad=2.8, h_pad=2.2)
     out_path = FIG_DIR / "fig9_phase2b_before_vs_after_pca_tsne.png"
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
