@@ -30,4 +30,6 @@ Thumbs.db
 outputs/phase1/cache/
 outputs/phase2/cache/
 outputs/phase2/checkpoints/
+outputs/phase2b/cache/
+outputs/phase2b/checkpoints/
 
