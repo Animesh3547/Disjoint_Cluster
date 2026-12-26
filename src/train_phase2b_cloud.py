@@ -448,19 +448,24 @@ def sinkhorn_knopp_log(
     temperature: float,
     eps: float = 0.08,
     n_iters: int = 3,
+    gamma: float = 1.0,
 ) -> torch.Tensor:
-    """Softened log-space Sinkhorn-Knopp balanced assignment strictly in fp32."""
+    """Unbalanced (KL-relaxed) log-space Sinkhorn-Knopp assignment strictly in fp32."""
+    if not (0.0 <= gamma <= 1.0):
+        raise ValueError(f"gamma must be in [0.0, 1.0], got {gamma}")
     fp32_ctx = torch.amp.autocast("cuda", enabled=False) if torch.cuda.is_available() else contextlib.nullcontext()
     with fp32_ctx:
-        log_q = (logits.detach().float() * temperature) / eps
-        log_q = log_q - torch.amax(log_q, dim=-1, keepdim=True)
-        n_tokens, k_clusters = log_q.shape
+        L = (logits.detach().float() * temperature) / eps
+        L = L - torch.amax(L, dim=-1, keepdim=True)
+        n_tokens, k_clusters = L.shape
         log_n = math.log(n_tokens)
         log_k = math.log(k_clusters)
+        f = torch.zeros((1, k_clusters), device=L.device, dtype=torch.float32)
         for _ in range(n_iters):
-            log_q = log_q - torch.logsumexp(log_q, dim=0, keepdim=True) + (log_n - log_k)
-            log_q = log_q - torch.logsumexp(log_q, dim=1, keepdim=True)
-        return torch.exp(log_q)
+            g = -torch.logsumexp(L + f, dim=1, keepdim=True)
+            f = gamma * ((log_n - log_k) - torch.logsumexp(L + g, dim=0, keepdim=True))
+        g = -torch.logsumexp(L + f, dim=1, keepdim=True)
+        return torch.exp(L + f + g)
 
 
 def compute_dc_spin_loss(
@@ -469,6 +474,7 @@ def compute_dc_spin_loss(
     temperature: float = 0.1,
     sinkhorn_eps: float = 0.08,
     sinkhorn_iters: int = 3,
+    sinkhorn_gamma: float = 1.0,
     temporal_weight: float = 0.1,
 ) -> tuple[torch.Tensor, dict[str, float], np.ndarray]:
     """Compute primary + auxiliary swapped clustering losses and temporal smoothness in fp32."""
@@ -478,8 +484,12 @@ def compute_dc_spin_loss(
         lb = out_b["logits_main"].float()
         flat_la = la.reshape(-1, la.shape[-1])
         flat_lb = lb.reshape(-1, lb.shape[-1])
-        qa = sinkhorn_knopp_log(flat_la, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters)
-        qb = sinkhorn_knopp_log(flat_lb, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters)
+        qa = sinkhorn_knopp_log(
+            flat_la, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters, gamma=sinkhorn_gamma
+        )
+        qb = sinkhorn_knopp_log(
+            flat_lb, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters, gamma=sinkhorn_gamma
+        )
         loss_main = 0.5 * (
             -(qb * F.log_softmax(flat_la, dim=-1)).sum(dim=-1).mean()
             - (qa * F.log_softmax(flat_lb, dim=-1)).sum(dim=-1).mean()
@@ -491,8 +501,12 @@ def compute_dc_spin_loss(
             axb = out_b["logits_aux"].float()
             f_axa = axa.reshape(-1, axa.shape[-1])
             f_axb = axb.reshape(-1, axb.shape[-1])
-            q_axa = sinkhorn_knopp_log(f_axa, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters)
-            q_axb = sinkhorn_knopp_log(f_axb, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters)
+            q_axa = sinkhorn_knopp_log(
+                f_axa, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters, gamma=1.0
+            )
+            q_axb = sinkhorn_knopp_log(
+                f_axb, temperature=temperature, eps=sinkhorn_eps, n_iters=sinkhorn_iters, gamma=1.0
+            )
             loss_aux = 0.5 * (
                 -(q_axb * F.log_softmax(f_axa, dim=-1)).sum(dim=-1).mean()
                 - (q_axa * F.log_softmax(f_axb, dim=-1)).sum(dim=-1).mean()
@@ -579,6 +593,7 @@ def evaluate_validation_split(
     sinkhorn_iters: int,
     temporal_weight: float,
     max_val_batches: int = 20,
+    sinkhorn_gamma: float = 1.0,
 ) -> dict[str, float]:
     """Compute validation loss, active cluster utilization, and normalized perplexity."""
     model.eval()
@@ -599,6 +614,7 @@ def evaluate_validation_split(
             temperature=temperature,
             sinkhorn_eps=sinkhorn_eps,
             sinkhorn_iters=sinkhorn_iters,
+            sinkhorn_gamma=sinkhorn_gamma,
             temporal_weight=temporal_weight,
         )
         losses.append(stats["loss_total"])
@@ -729,6 +745,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         "temperature": float(args.temperature),
         "sinkhorn_eps": float(args.sinkhorn_eps),
         "sinkhorn_iters": int(args.sinkhorn_iters),
+        "sinkhorn_gamma": float(args.sinkhorn_gamma),
         "temporal_weight": float(args.temporal_weight),
     }
 
@@ -762,6 +779,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
                 temperature=args.temperature,
                 sinkhorn_eps=args.sinkhorn_eps,
                 sinkhorn_iters=args.sinkhorn_iters,
+                sinkhorn_gamma=args.sinkhorn_gamma,
                 temporal_weight=args.temporal_weight,
             )
             nan_guard.check_tensors(
@@ -837,6 +855,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
                 temperature=args.temperature,
                 sinkhorn_eps=args.sinkhorn_eps,
                 sinkhorn_iters=args.sinkhorn_iters,
+                sinkhorn_gamma=args.sinkhorn_gamma,
                 temporal_weight=args.temporal_weight,
                 max_val_batches=5 if args.smoke_test else 20,
             )
@@ -856,6 +875,8 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
             print(
                 f"[Phase2B Val] step={step} | train={mean_train_win:.4f} | "
                 f"val={val_metrics['val_loss']:.4f} | gap={status['overfit_gap']:+.4f} | "
+                f"util={val_metrics['val_active_util']*100:.1f}% | "
+                f"ppl={val_metrics['val_norm_perplexity']:.4f} | "
                 f"best={status['best_val_loss']:.4f}@{status['best_step']}",
                 flush=True,
             )
@@ -922,6 +943,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--temperature", type=float, default=0.1)
     p.add_argument("--sinkhorn-eps", type=float, default=0.08)
     p.add_argument("--sinkhorn-iters", type=int, default=3)
+    p.add_argument("--sinkhorn-gamma", type=float, default=1.0)
     p.add_argument("--temporal-weight", type=float, default=0.1)
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--grad-accum", type=int, default=1)
