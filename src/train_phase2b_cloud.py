@@ -18,6 +18,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -442,6 +443,152 @@ class SpinDCModel(nn.Module):
         return {"z": z, "logits_main": logits_main, "logits_aux": logits_aux}
 
 
+def get_sinkhorn_gamma(
+    step: int,
+    gamma_start: float,
+    gamma_end: float,
+    warmup_steps: int = 0,
+    decay_steps: int = 0,
+) -> float:
+    """Stateless exponential decay schedule for primary Sinkhorn gamma (1-indexed step)."""
+    if decay_steps == 0 or gamma_start == gamma_end:
+        return float(gamma_end)
+    if step <= warmup_steps:
+        return float(gamma_start)
+    if step < warmup_steps + decay_steps:
+        t = (step - warmup_steps) / float(decay_steps)
+        return float(gamma_start * ((gamma_end / gamma_start) ** t))
+    return float(gamma_end)
+
+
+def resolve_and_validate_sinkhorn_schedule(
+    args: argparse.Namespace,
+    *,
+    emit_warning: bool = True,
+) -> dict[str, Any]:
+    """Validate CLI Sinkhorn gamma schedule arguments and return normalized dict."""
+    gamma_end = float(args.sinkhorn_gamma)
+    gamma_start = gamma_end if args.sinkhorn_gamma_start is None else float(args.sinkhorn_gamma_start)
+    warmup_steps = int(args.sinkhorn_gamma_warmup)
+    decay_steps = int(args.sinkhorn_gamma_decay_steps)
+
+    if not math.isfinite(gamma_end) or not (0.0 < gamma_end <= 1.0):
+        raise ValueError(f"--sinkhorn-gamma must satisfy 0 < value <= 1.0, got {gamma_end}")
+    if not math.isfinite(gamma_start) or not (0.0 < gamma_start <= 1.0):
+        raise ValueError(f"--sinkhorn-gamma-start must satisfy 0 < value <= 1.0, got {gamma_start}")
+    if warmup_steps < 0:
+        raise ValueError(f"--sinkhorn-gamma-warmup must be >= 0, got {warmup_steps}")
+    if decay_steps < 0:
+        raise ValueError(f"--sinkhorn-gamma-decay-steps must be >= 0, got {decay_steps}")
+    if gamma_start < gamma_end:
+        raise ValueError(
+            f"--sinkhorn-gamma-start ({gamma_start}) must be >= --sinkhorn-gamma ({gamma_end}) "
+            "(downward relaxation only)."
+        )
+    if emit_warning and warmup_steps + decay_steps > int(args.max_steps):
+        print(
+            f"[Warning] sinkhorn warmup ({warmup_steps}) + decay_steps ({decay_steps}) = "
+            f"{warmup_steps + decay_steps} > max_steps ({args.max_steps}); "
+            "run will finish before reaching the flat gamma tail.",
+            flush=True,
+        )
+
+    is_exp = (decay_steps > 0) and (gamma_start > gamma_end)
+    return {
+        "gamma_start": gamma_start,
+        "gamma_end": gamma_end,
+        "warmup_steps": warmup_steps,
+        "decay_steps": decay_steps,
+        "curve": "exp" if is_exp else "constant",
+    }
+
+
+def infer_checkpoint_sinkhorn_schedule(ckpt: dict[str, Any]) -> dict[str, Any]:
+    """Extract checkpoint sinkhorn_schedule dict, inferring constant for legacy runs."""
+    saved = ckpt.get("sinkhorn_schedule")
+    if isinstance(saved, dict):
+        return {
+            "gamma_start": float(saved["gamma_start"]),
+            "gamma_end": float(saved["gamma_end"]),
+            "warmup_steps": int(saved["warmup_steps"]),
+            "decay_steps": int(saved["decay_steps"]),
+            "curve": str(saved["curve"]),
+        }
+    cfg = ckpt.get("config") or {}
+    legacy_gamma = float(cfg.get("sinkhorn_gamma", ckpt.get("sinkhorn_gamma", 1.0)))
+    return {
+        "gamma_start": legacy_gamma,
+        "gamma_end": legacy_gamma,
+        "warmup_steps": 0,
+        "decay_steps": 0,
+        "curve": "constant",
+    }
+
+
+def validate_resume_sinkhorn_schedule(ckpt: dict[str, Any], expected: dict[str, Any]) -> None:
+    """Raise ValueError when resumed checkpoint Sinkhorn schedule differs from CLI."""
+    saved = infer_checkpoint_sinkhorn_schedule(ckpt)
+    mismatch = (
+        saved["curve"] != expected["curve"]
+        or saved["warmup_steps"] != expected["warmup_steps"]
+        or saved["decay_steps"] != expected["decay_steps"]
+        or not math.isclose(saved["gamma_start"], expected["gamma_start"], rel_tol=0.0, abs_tol=1e-9)
+        or not math.isclose(saved["gamma_end"], expected["gamma_end"], rel_tol=0.0, abs_tol=1e-9)
+    )
+    if mismatch:
+        raise ValueError(
+            "Sinkhorn schedule mismatch on --resume!\n"
+            f"  checkpoint schedule: {saved}\n"
+            f"  CLI schedule:        {expected}\n"
+            "Use a fresh --output-dir or drop --resume to start a new run."
+        )
+
+
+def _capture_rng_state() -> dict[str, Any]:
+    """Capture weights_only-safe RNG states for Python, NumPy, Torch, and active GPU."""
+    np_state = np.random.get_state()
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "numpy": [str(np_state[0]), np_state[1].tolist(), int(np_state[2]), int(np_state[3]), float(np_state[4])],
+        "torch": torch.get_rng_state(),
+    }
+    if torch.cuda.is_available():
+        state["cuda"] = torch.cuda.get_rng_state_all()
+    if hasattr(torch, "xpu") and torch.xpu.is_available():
+        try:
+            state["xpu"] = torch.xpu.get_rng_state_all()
+        except Exception:
+            pass
+    return state
+
+
+def _restore_rng_state(rng_state: dict[str, Any] | None) -> None:
+    """Restore RNG states captured by _capture_rng_state()."""
+    if not isinstance(rng_state, dict):
+        return
+    if "python" in rng_state:
+        random.setstate(rng_state["python"])
+    if "numpy" in rng_state:
+        alg, keys, pos, has_gauss, cached = rng_state["numpy"]
+        np.random.set_state((str(alg), np.asarray(keys, dtype=np.uint32), int(pos), int(has_gauss), float(cached)))
+    if "torch" in rng_state:
+        torch.set_rng_state(rng_state["torch"])
+    if "cuda" in rng_state and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(rng_state["cuda"])
+    if "xpu" in rng_state and hasattr(torch, "xpu") and torch.xpu.is_available():
+        try:
+            torch.xpu.set_rng_state_all(rng_state["xpu"])
+        except Exception:
+            pass
+
+
+def compute_active_norm_perplexity(val_norm_perplexity: float, val_active_util: float) -> float:
+    """Compute normalized perplexity over active clusters only (util as fraction 0..1)."""
+    if val_active_util <= 0.0:
+        return 0.0
+    return float(val_norm_perplexity / val_active_util)
+
+
 @torch.no_grad()
 def sinkhorn_knopp_log(
     logits: torch.Tensor,
@@ -536,11 +683,18 @@ def save_lightweight_checkpoint(
     step: int,
     out_path: Path,
     config: dict[str, Any],
+    *,
+    optimizer: torch.optim.Optimizer | None = None,
+    scaler: torch.amp.GradScaler | None = None,
+    health_monitor: TrainingHealthMonitor | None = None,
+    sinkhorn_schedule: dict[str, Any] | None = None,
+    include_rng_state: bool = True,
 ) -> float:
-    """Save strictly trainable weights + config (~58-60 MB) and return size in MB."""
+    """Atomically save trainable weights, schedule metadata, and optional resume state."""
     raw_model = model.module if isinstance(model, nn.DataParallel) else model
     payload: dict[str, Any] = {
         "step": int(step),
+        "global_step": int(step),
         "config": config,
         "layer10": raw_model.hubert.encoder.layers[10].state_dict(),
         "layer11": raw_model.hubert.encoder.layers[11].state_dict(),
@@ -549,8 +703,27 @@ def save_lightweight_checkpoint(
     }
     if raw_model.aux_prototypes is not None:
         payload["aux_prototypes"] = raw_model.aux_prototypes.detach().cpu()
+    if sinkhorn_schedule is not None:
+        payload["sinkhorn_schedule"] = dict(sinkhorn_schedule)
+    if optimizer is not None:
+        payload["optimizer_state"] = optimizer.state_dict()
+    if scaler is not None and scaler.is_enabled():
+        payload["scaler_state"] = scaler.state_dict()
+    if health_monitor is not None:
+        payload["best_val_loss"] = float(health_monitor.best_val_loss)
+        payload["best_step"] = int(health_monitor.best_step)
+        payload["patience_counter"] = int(health_monitor.patience_counter)
+        payload["overfit_counter"] = int(health_monitor.overfit_counter)
+        payload["prev_val_loss"] = (
+            None if health_monitor.prev_val_loss is None else float(health_monitor.prev_val_loss)
+        )
+    if include_rng_state:
+        payload["rng_state"] = _capture_rng_state()
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(payload, out_path)
+    tmp_path = out_path.with_name(f".{out_path.name}.tmp")
+    torch.save(payload, tmp_path)
+    os.replace(tmp_path, out_path)
     return out_path.stat().st_size / (1024.0 * 1024.0)
 
 
@@ -570,15 +743,22 @@ def load_lightweight_checkpoint(model: SpinDCModel, ckpt_path: Path, map_locatio
 def _find_latest_checkpoint(ckpt_dir: Path) -> Path | None:
     if not ckpt_dir.exists():
         return None
-    step_ckpts: list[tuple[int, Path]] = []
+    candidates: list[tuple[int, Path]] = []
     for p in ckpt_dir.glob("phase2b_step*.pt"):
         m = re.search(r"phase2b_step(\d+)\.pt$", p.name)
         if m:
-            step_ckpts.append((int(m.group(1)), p))
-    if not step_ckpts:
+            candidates.append((int(m.group(1)), p))
+    rolling_latest = ckpt_dir / "phase2b_latest.pt"
+    if rolling_latest.exists():
+        try:
+            meta = torch.load(rolling_latest, map_location="cpu", weights_only=True)
+            candidates.append((int(meta.get("global_step", meta.get("step", 0))), rolling_latest))
+        except Exception:
+            pass
+    if not candidates:
         return None
-    step_ckpts.sort(key=lambda x: x[0])
-    return step_ckpts[-1][1]
+    candidates.sort(key=lambda x: x[0])
+    return candidates[-1][1]
 
 
 @torch.no_grad()
@@ -635,6 +815,9 @@ def evaluate_validation_split(
 
 def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
     """Run safeguarded Phase 2B training and save checkpoints + health logs."""
+    sinkhorn_schedule = resolve_and_validate_sinkhorn_schedule(args)
+    tail_start_step = sinkhorn_schedule["warmup_steps"] + sinkhorn_schedule["decay_steps"]
+
     set_all_seeds(SEED)
     device, device_name = resolve_device()
     out_dir = Path(args.output_dir)
@@ -657,6 +840,14 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         train_paths, val_paths, train_spks, val_spks = load_local_view_b_splits(seed=SEED)
     else:
         raise ValueError(f"Unsupported data_mode: {args.data_mode}")
+
+    mode_label = "exponential" if sinkhorn_schedule["curve"] == "exp" else "constant"
+    print(
+        f"[Sinkhorn Schedule] mode={mode_label} | start={sinkhorn_schedule['gamma_start']:.3f} | "
+        f"end={sinkhorn_schedule['gamma_end']:.3f} | warmup={sinkhorn_schedule['warmup_steps']} | "
+        f"decay_steps={sinkhorn_schedule['decay_steps']} | tail_start_step={tail_start_step}",
+        flush=True,
+    )
 
     if args.smoke_test:
         train_paths = train_paths[: max(args.batch_size * 2, 16)]
@@ -693,11 +884,13 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
     start_step = 0
+    resumed_ckpt: dict[str, Any] | None = None
     if args.resume:
         latest = _find_latest_checkpoint(ckpt_dir)
         if latest is not None:
-            ckpt = load_lightweight_checkpoint(model, latest, map_location="cpu")
-            start_step = int(ckpt["step"])
+            resumed_ckpt = load_lightweight_checkpoint(model, latest, map_location="cpu")
+            validate_resume_sinkhorn_schedule(resumed_ckpt, sinkhorn_schedule)
+            start_step = int(resumed_ckpt.get("global_step", resumed_ckpt["step"]))
             print(f"Resumed from {latest} at step {start_step}", flush=True)
 
     model = model.to(device)
@@ -713,6 +906,8 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         eps=1e-7 if use_fp16 else 1e-8,
         weight_decay=1e-4,
     )
+    if resumed_ckpt is not None and "optimizer_state" in resumed_ckpt:
+        optimizer.load_state_dict(resumed_ckpt["optimizer_state"])
 
     def lr_lambda(step_idx: int) -> float:
         warmup = max(1, int(0.05 * args.max_steps))
@@ -726,12 +921,37 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         scheduler.step()
 
     scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
+    if resumed_ckpt is not None and use_fp16 and resumed_ckpt.get("scaler_state") is not None:
+        scaler.load_state_dict(resumed_ckpt["scaler_state"])
+
     nan_guard = NaNInfGuard(output_dir=out_dir, max_consecutive_scaler_skips=20)
     health_monitor = TrainingHealthMonitor(
         output_dir=out_dir,
         patience=args.patience,
         overfit_gap_threshold=args.overfit_gap_threshold,
     )
+    if resumed_ckpt is not None:
+        if "best_val_loss" in resumed_ckpt and resumed_ckpt["best_val_loss"] is not None:
+            health_monitor.best_val_loss = float(resumed_ckpt["best_val_loss"])
+        if "best_step" in resumed_ckpt:
+            health_monitor.best_step = int(resumed_ckpt["best_step"])
+        if "patience_counter" in resumed_ckpt:
+            health_monitor.patience_counter = int(resumed_ckpt["patience_counter"])
+        if "overfit_counter" in resumed_ckpt:
+            health_monitor.overfit_counter = int(resumed_ckpt["overfit_counter"])
+        if "prev_val_loss" in resumed_ckpt:
+            health_monitor.prev_val_loss = (
+                None if resumed_ckpt["prev_val_loss"] is None else float(resumed_ckpt["prev_val_loss"])
+            )
+        health_hist_path = out_dir / "health_history.json"
+        if health_hist_path.exists():
+            try:
+                loaded_hist = json.loads(health_hist_path.read_text(encoding="utf-8"))
+                if isinstance(loaded_hist, list):
+                    health_monitor.history = [r for r in loaded_hist if int(r.get("step", 0)) <= start_step]
+            except Exception:
+                pass
+        _restore_rng_state(resumed_ckpt.get("rng_state"))
 
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
@@ -746,6 +966,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         "sinkhorn_eps": float(args.sinkhorn_eps),
         "sinkhorn_iters": int(args.sinkhorn_iters),
         "sinkhorn_gamma": float(args.sinkhorn_gamma),
+        "sinkhorn_schedule": dict(sinkhorn_schedule),
         "temporal_weight": float(args.temporal_weight),
     }
 
@@ -758,7 +979,21 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
     steps_completed = start_step
     last_grad_norm = 0.0
 
+    if start_step >= args.max_steps:
+        print(
+            f"[Phase2B] Checkpoint already at step {start_step} >= max_steps ({args.max_steps}); "
+            "nothing left to train.",
+            flush=True,
+        )
+
     for step in range(start_step + 1, args.max_steps + 1):
+        current_gamma = get_sinkhorn_gamma(
+            step=step,
+            gamma_start=sinkhorn_schedule["gamma_start"],
+            gamma_end=sinkhorn_schedule["gamma_end"],
+            warmup_steps=sinkhorn_schedule["warmup_steps"],
+            decay_steps=sinkhorn_schedule["decay_steps"],
+        )
         accum_stats: list[dict[str, float]] = []
         for _ in range(args.grad_accum):
             try:
@@ -779,7 +1014,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
                 temperature=args.temperature,
                 sinkhorn_eps=args.sinkhorn_eps,
                 sinkhorn_iters=args.sinkhorn_iters,
-                sinkhorn_gamma=args.sinkhorn_gamma,
+                sinkhorn_gamma=current_gamma,
                 temporal_weight=args.temporal_weight,
             )
             nan_guard.check_tensors(
@@ -829,6 +1064,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         step_stat["step"] = step
         step_stat["lr"] = round(float(scheduler.get_last_lr()[0]), 7)
         step_stat["grad_norm"] = round(last_grad_norm, 4)
+        step_stat["gamma"] = round(float(current_gamma), 6)
         history.append(step_stat)
         recent_train_losses.append(step_stat["loss_total"])
 
@@ -838,12 +1074,21 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
             print(
                 f"[Phase2B {device}] step={step}/{args.max_steps} | "
                 f"loss={step_stat['loss_total']:.4f} | grad={last_grad_norm:.3f} | "
-                f"util={step_stat['batch_active_util']*100:.1f}% | {elapsed:.1f}s",
+                f"util={step_stat['batch_active_util']*100:.1f}% | gamma={current_gamma:.3f} | {elapsed:.1f}s",
                 flush=True,
             )
 
         if args.save_every > 0 and step % args.save_every == 0:
-            save_lightweight_checkpoint(model, step, ckpt_dir / f"phase2b_step{step}.pt", config)
+            save_lightweight_checkpoint(
+                model,
+                step,
+                ckpt_dir / f"phase2b_step{step}.pt",
+                config,
+                optimizer=optimizer,
+                scaler=scaler,
+                health_monitor=health_monitor,
+                sinkhorn_schedule=sinkhorn_schedule,
+            )
 
         if args.eval_every > 0 and (step % args.eval_every == 0 or step == args.max_steps):
             val_metrics = evaluate_validation_split(
@@ -855,29 +1100,97 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
                 temperature=args.temperature,
                 sinkhorn_eps=args.sinkhorn_eps,
                 sinkhorn_iters=args.sinkhorn_iters,
-                sinkhorn_gamma=args.sinkhorn_gamma,
+                sinkhorn_gamma=current_gamma,
                 temporal_weight=args.temporal_weight,
                 max_val_batches=5 if args.smoke_test else 20,
             )
             mean_train_win = float(np.mean(recent_train_losses[-args.eval_every :]))
-            status = health_monitor.update(
-                step=step,
-                train_loss=mean_train_win,
-                val_loss=val_metrics["val_loss"],
-                val_active_util=val_metrics["val_active_util"],
-                val_norm_perplexity=val_metrics["val_norm_perplexity"],
-                lr=step_stat["lr"],
-                grad_norm=last_grad_norm,
-                scaler_skips=nan_guard.total_scaler_skips,
+            ppl_act = compute_active_norm_perplexity(
+                val_metrics["val_norm_perplexity"],
+                val_metrics["val_active_util"],
+            )
+            if step >= tail_start_step:
+                status = health_monitor.update(
+                    step=step,
+                    train_loss=mean_train_win,
+                    val_loss=val_metrics["val_loss"],
+                    val_active_util=val_metrics["val_active_util"],
+                    val_norm_perplexity=val_metrics["val_norm_perplexity"],
+                    lr=step_stat["lr"],
+                    grad_norm=last_grad_norm,
+                    scaler_skips=nan_guard.total_scaler_skips,
+                )
+                health_monitor.history[-1]["gamma"] = round(float(current_gamma), 6)
+                health_monitor.history[-1]["ppl_act"] = round(float(ppl_act), 6)
+                health_monitor._flush()
+            else:
+                overfit_gap = float(val_metrics["val_loss"] - mean_train_win)
+                gated_row = {
+                    "step": int(step),
+                    "train_loss": round(float(mean_train_win), 6),
+                    "val_loss": round(float(val_metrics["val_loss"]), 6),
+                    "overfit_gap": round(overfit_gap, 6),
+                    "best_val_loss": None
+                    if math.isinf(health_monitor.best_val_loss)
+                    else round(health_monitor.best_val_loss, 6),
+                    "best_step": int(health_monitor.best_step),
+                    "is_new_best": False,
+                    "val_active_util": round(float(val_metrics["val_active_util"]), 4),
+                    "val_norm_perplexity": round(float(val_metrics["val_norm_perplexity"]), 4),
+                    "lr": float(step_stat["lr"]),
+                    "grad_norm": round(float(last_grad_norm), 4),
+                    "scaler_skips": int(nan_guard.total_scaler_skips),
+                    "patience_counter": int(health_monitor.patience_counter),
+                    "overfit_counter": int(health_monitor.overfit_counter),
+                    "stop_reason": "",
+                    "gamma": round(float(current_gamma), 6),
+                    "ppl_act": round(float(ppl_act), 6),
+                }
+                health_monitor.history.append(gated_row)
+                health_monitor._flush()
+                status = {
+                    "is_new_best": False,
+                    "should_stop": False,
+                    "stop_reason": None,
+                    "best_val_loss": health_monitor.best_val_loss,
+                    "best_step": health_monitor.best_step,
+                    "overfit_gap": overfit_gap,
+                    "patience_counter": health_monitor.patience_counter,
+                }
+
+            # Always maintain a rolling atomic latest checkpoint (including during warmup/decay)
+            save_lightweight_checkpoint(
+                model,
+                step,
+                ckpt_dir / "phase2b_latest.pt",
+                config,
+                optimizer=optimizer,
+                scaler=scaler,
+                health_monitor=health_monitor,
+                sinkhorn_schedule=sinkhorn_schedule,
             )
             if status["is_new_best"]:
-                save_lightweight_checkpoint(model, step, ckpt_dir / "phase2b_best.pt", config)
+                save_lightweight_checkpoint(
+                    model,
+                    step,
+                    ckpt_dir / "phase2b_best.pt",
+                    config,
+                    optimizer=optimizer,
+                    scaler=scaler,
+                    health_monitor=health_monitor,
+                    sinkhorn_schedule=sinkhorn_schedule,
+                )
+            best_str = (
+                f"{status['best_val_loss']:.4f}@{status['best_step']}"
+                if math.isfinite(status["best_val_loss"])
+                else f"gated(tail@{tail_start_step})"
+            )
             print(
                 f"[Phase2B Val] step={step} | train={mean_train_win:.4f} | "
                 f"val={val_metrics['val_loss']:.4f} | gap={status['overfit_gap']:+.4f} | "
                 f"util={val_metrics['val_active_util']*100:.1f}% | "
                 f"ppl={val_metrics['val_norm_perplexity']:.4f} | "
-                f"best={status['best_val_loss']:.4f}@{status['best_step']}",
+                f"best={best_str} | gamma={current_gamma:.3f} | ppl_act={ppl_act:.4f}",
                 flush=True,
             )
             if status["should_stop"]:
@@ -895,7 +1208,19 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
 
     total_sec = round(time.perf_counter() - t0, 2)
     final_ckpt = ckpt_dir / "phase2b_final.pt"
-    ckpt_mb = round(save_lightweight_checkpoint(model, steps_completed, final_ckpt, config), 2)
+    ckpt_mb = round(
+        save_lightweight_checkpoint(
+            model,
+            steps_completed,
+            final_ckpt,
+            config,
+            optimizer=optimizer,
+            scaler=scaler,
+            health_monitor=health_monitor,
+            sinkhorn_schedule=sinkhorn_schedule,
+        ),
+        2,
+    )
 
     train_log = {
         "device": device,
@@ -911,6 +1236,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         "total_params": int(total_params),
         "trainable_params": int(trainable_params),
         "config": config,
+        "sinkhorn_schedule": sinkhorn_schedule,
         "steps_completed": int(steps_completed),
         "batch_size": int(args.batch_size),
         "grad_accum": int(args.grad_accum),
@@ -926,6 +1252,7 @@ def train_phase2b(args: argparse.Namespace) -> dict[str, Any]:
         "loss_start": history[0]["loss_total"] if history else None,
         "loss_end": history[-1]["loss_total"] if history else None,
         "history": history,
+        "eval_history": health_monitor.history,
     }
     (out_dir / "train_log.json").write_text(json.dumps(train_log, indent=2), encoding="utf-8")
     print(f"PHASE2B_DONE | ckpt={final_ckpt} ({ckpt_mb} MB) | stop={train_log['stop_reason']}")
@@ -944,6 +1271,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--sinkhorn-eps", type=float, default=0.08)
     p.add_argument("--sinkhorn-iters", type=int, default=3)
     p.add_argument("--sinkhorn-gamma", type=float, default=1.0)
+    p.add_argument("--sinkhorn-gamma-start", type=float, default=None)
+    p.add_argument("--sinkhorn-gamma-warmup", type=int, default=0)
+    p.add_argument("--sinkhorn-gamma-decay-steps", type=int, default=0)
     p.add_argument("--temporal-weight", type=float, default=0.1)
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--grad-accum", type=int, default=1)
@@ -963,6 +1293,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_arg_parser().parse_args()
+    resolve_and_validate_sinkhorn_schedule(args, emit_warning=False)
     train_phase2b(args)
 
 
